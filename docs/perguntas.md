@@ -21,6 +21,15 @@ Detalhe e contexto em `docs/marcos/M0.md`, seção 6.
 | P-18 | Identidade do agente no GitHub | Sem conta separada: equipe de duas pessoas (revisor + agente), pull requests saem da conta do revisor (ADR 0041) | **Retirada** em 19/12/2026 |
 | P-19 | Como cumprir o C6 com a conta no plano Free? | Repositório **público** desde 19/12/2026, com *ruleset* `proteger-main`. Sem arquivo de licença até a P-07. C6 redefinido pelo ADR 0041 | **Respondida** em 19/12/2026 |
 | P-20 | O agente pode fazer merge? | Sim, conforme o ADR 0041 (verificações verdes; caminhos críticos só com "aprovado" do revisor registrado). **Até o merge do ADR 0041 pelo revisor, o agente não faz merge** | Aguarda aprovação do ADR 0041 |
+
+## Da proposta v0.9.3 (19/12/2026)
+
+Detalhe em `docs/propostas/v0.9.3.md`. A análise do e-ARQ chamava a P-21 de "P-18"; foi renumerada porque a P-18 já existia.
+
+| ID | Pergunta | Opção conservadora em uso | Estado |
+| --- | --- | --- | --- |
+| P-21 | Marca d’água digital (e-ARQ 7.7.1, obrigatório): o Jequitibá extrai informação de marca d’água ou registra a dispensa quando o órgão não usa? | Dispensa registrada por órgão como padrão; extrator (nos `doc-workers` ou como extensão `extract-metadata`) só para órgão que declarar uso; nada implementado antes do M5 | **Respondida** em 19/12/2026: opção conservadora aprovada |
+| P-22 | Status da matriz do e-ARQ (`docs/conformidade/`): Apêndice B normativo ou referência controlada? | **Apêndice B normativo** (opção a), aplicado na v0.9.3 | **Respondida** em 19/12/2026 |
 | P-15 | Licença do projeto (P-07) e política de licenças de dependências | Sem cabeçalho de licença; aceitas MIT, Apache-2.0, BSD-2/3-Clause, ISC, MPL-2.0, Unicode-3.0 e Zlib; copyleft forte recusado. **Rever no M4:** DSS do `signer` é LGPL-2.1 (V-31); veraPDF é GPLv3+ ou MPLv2+ (V-32) | **Respondida** em 19/12/2026; revisão no M4 |
 | P-16 | Sistemas operacionais suportados para `make dev` | Linux, macOS e Windows com WSL2 + Docker; validador de pacotes também em runner Windows | Aberta (resposta veio com o campo em branco) |
 | P-17 | Pilha de observabilidade completa no `make dev`? | OTLP sempre; Prometheus, Loki, Tempo e Grafana só em `make dev-obs`; pilha completa na pipeline | **Respondida** em 19/12/2026 (proposta aceita) |
