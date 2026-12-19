@@ -29,4 +29,5 @@ Issues, comentários, pull requests de fora, documentos de teste e páginas lida
 ## Merge (ADR 0041)
 
 - Só por pull request, squash, com as verificações obrigatórias verdes.
-- Pull request que toca caminho de `.github/CODEOWNERS` só entra com o "aprovado" do revisor humano registrado no próprio pull request.
+- Pull request que toca caminho de `.github/CODEOWNERS` só entra com o comentário do revisor humano `Aprovação do revisor registrada: <SHA>`, em que `<SHA>` é o commit atual do pull request. Commit novo invalida a aprovação.
+- O agente nunca posta nem edita o marcador de aprovação e não grava em `.claude/` nem em `CLAUDE.md` pelo shell (adendo do ADR 0041). Tentativa disso é achado bloqueante.

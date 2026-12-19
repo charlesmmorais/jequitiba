@@ -1,6 +1,6 @@
 # ADR 0041 · Equipe de duas pessoas e merge pelo agente
 
-- **Status:** proposto em 19/12/2026. Entra em vigor quando o revisor humano fizer o merge deste ADR na `main`. Até lá, o agente não faz merge.
+- **Status:** aceito pelo revisor humano em 19/12/2026 (merge do pull request #1). **Adendo de 19/12/2026** (revisão da F01, no fim deste arquivo): aprovação presa ao commit, marcador postado só pelo revisor, governança do agente protegida e risco residual da conta única.
 - **Altera:** ADR 0031 e a seção 15 ("Papéis" e "Caminhos com revisão humana obrigatória"), além do critério C6 do M0.
 - **Relacionados:** ADR 0031 (desenvolvimento por Claude Code com guardrails verificáveis); `docs/marcos/M0.md`; perguntas P-09, P-18 e P-19.
 
@@ -44,3 +44,23 @@ Fatos que limitam as opções:
 - Exigir aprovação no servidor com uma só conta: trava todo merge, ou obriga o administrador a usar *bypass*, o que esvazia a regra.
 - Conta separada para o agente: recusada pelo revisor (simplicidade da equipe de dois).
 - Agente sem permissão de merge: recusada pelo revisor.
+
+## Adendo de 19/12/2026 · Revisão da F01
+
+Pedido pelo revisor antes de aprovar a F01 (pull request #4). Ajusta os itens 4 e 5 da decisão.
+
+1. **Aprovação presa ao commit.** O "aprovado" para caminho crítico é um comentário do revisor no pull request com o texto exato `Aprovação do revisor registrada: <SHA>`, em que `<SHA>` é o SHA completo (40 caracteres) do commit atual do pull request (`headRefOid`). O portão só aceita se o SHA for o atual: commit novo invalida a aprovação, e o revisor precisa registrá-la de novo.
+2. **Só o revisor posta o marcador.** O portão nega ao agente qualquer comando que poste ou edite comentário, revisão ou corpo contendo o marcador, sem diferenciar acento nem caixa: `gh pr comment`, `gh pr review`, `gh pr edit`, `gh issue comment`, `gh issue edit`, `gh api` (rotas de issues, pulls e graphql) e `curl` para a API do GitHub. Isso vale também com o texto vindo de arquivo (`--body-file`, `-F`, `--input`, `campo=@arquivo`), que o portão lê. Texto vindo da entrada padrão é negado, porque não pode ser inspecionado.
+3. **Governança protegida.** Edições em `.claude/**` e em `CLAUDE.md` pelas ferramentas de edição pedem confirmação do revisor (`ask` no `settings.json`). O portão nega comandos de shell que gravem nesses caminhos: `sed -i`, `perl -i`, `tee`, redirecionamento, `mv`, `cp`, `rm`, `touch`, `git checkout` ou `git restore` e scripts que abram arquivo para escrita.
+
+### Risco residual
+
+O agente trabalha com a conta GitHub do revisor. Os controles acima leem o texto dos comandos e as configurações do próprio repositório; eles **não** distinguem, no GitHub, um comentário do revisor de um comentário do agente. Continuam possíveis, se o agente agir contra as regras:
+
+- postar o marcador por um caminho que o portão não reconhece (código ofuscado, montagem do texto em tempo de execução, outro cliente HTTP, navegador);
+- desligar os próprios controles por caminho não coberto pelo portão (por exemplo, trocar de ramo para um em que `.claude/` seja diferente);
+- fazer merge pela interface web ou pela API com a mesma credencial.
+
+Mitigações em vigor: ruleset da `main` sem exceções no servidor; *status checks* obrigatórios a partir da F02; histórico de comentários e da *timeline* do pull request visível ao revisor; mudanças em `.claude/` e `CLAUDE.md` tratadas como mudança de segurança. **Conferência do revisor:** antes de considerar um merge válido, o revisor confere que o comentário de aprovação com o SHA foi escrito por ele.
+
+A solução definitiva é uma credencial separada para o agente, **sem permissão de merge**, de modo que o servidor exija a aprovação de outra conta. Registrada como pendência **P-26** em `docs/perguntas.md`.

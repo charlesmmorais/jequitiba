@@ -40,6 +40,10 @@
       "Bash(cat */secrets/*)"
     ],
     "ask": [
+      "Edit(/.claude/**)",
+      "Write(/.claude/**)",
+      "Edit(/CLAUDE.md)",
+      "Write(/CLAUDE.md)",
       "Bash(gh repo edit *)",
       "Bash(gh repo delete *)",
       "Bash(gh secret *)",

@@ -23,17 +23,21 @@ import pos_edicao  # noqa: E402
 PADROES = _comum.padroes_codeowners(RAIZ)
 
 
-def _pr(arquivos, comentarios=(), verificacoes=(), base="main"):
+SHA = "a" * 40
+SHA_ANTIGO = "b" * 40
+
+
+def _pr(arquivos, comentarios=(), verificacoes=(), base="main", head=SHA):
     return lambda numero, repo=None: {
-        "number": 1, "baseRefName": base,
+        "number": 1, "baseRefName": base, "headRefOid": head,
         "files": [{"path": a} for a in arquivos],
         "comments": [{"body": c} for c in comentarios],
         "statusCheckRollup": list(verificacoes),
     }
 
 
-def _avaliar(cmd, pr=None, ramo="m0/01-governanca"):
-    return pm.avaliar(cmd, consultar=pr or _pr([]), ramo_atual=lambda: ramo, padroes=PADROES)
+def _avaliar(cmd, pr=None, ramo="m0/01-governanca", cwd=RAIZ):
+    return pm.avaliar(cmd, consultar=pr or _pr([]), ramo_atual=lambda: ramo, padroes=PADROES, cwd=cwd)
 
 
 class TestCaminhosCriticos(unittest.TestCase):
@@ -97,8 +101,26 @@ class TestMerge(unittest.TestCase):
         self.assertEqual(decisao, "deny")
         self.assertIn("docs/adr/0046-x.md", motivo)
 
-    def test_caminho_critico_com_aprovacao_permitido(self):
-        pr = _pr([".claude/settings.json"], comentarios=[f"{pm.MARCADOR_APROVACAO}: \"Aprovado\""], verificacoes=self.OK)
+    def test_caminho_critico_com_aprovacao_do_commit_atual_permitido(self):
+        pr = _pr([".claude/settings.json"], comentarios=[f"{pm.MARCADOR_APROVACAO}: {SHA}"], verificacoes=self.OK)
+        self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "allow")
+
+    def test_aprovacao_de_commit_antigo_negada(self):
+        """Item 1: commit novo invalida a aprovação."""
+        pr = _pr([".claude/settings.json"], comentarios=[f"{pm.MARCADOR_APROVACAO}: {SHA_ANTIGO}"],
+                 verificacoes=self.OK, head=SHA)
+        decisao, motivo = _avaliar("gh pr merge 5 --squash", pr)
+        self.assertEqual(decisao, "deny")
+        self.assertIn(SHA, motivo)
+
+    def test_aprovacao_sem_sha_completo_negada(self):
+        for corpo in [pm.MARCADOR_APROVACAO, f"{pm.MARCADOR_APROVACAO}: \"Aprovado\"",
+                      f"{pm.MARCADOR_APROVACAO}: {SHA[:7]}"]:
+            pr = _pr(["CLAUDE.md"], comentarios=[corpo], verificacoes=self.OK)
+            self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "deny", corpo)
+
+    def test_aprovacao_sha_em_maiusculas_aceita(self):
+        pr = _pr(["CLAUDE.md"], comentarios=[f"{pm.MARCADOR_APROVACAO}: {SHA.upper()}"], verificacoes=self.OK)
         self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "allow")
 
     def test_base_diferente_de_main_negada(self):
@@ -118,6 +140,73 @@ class TestMerge(unittest.TestCase):
             return _pr([], verificacoes=self.OK)(numero, repo)
         _avaliar("gh pr merge --repo dono/repo --squash 7", consulta)
         self.assertEqual(vistos, {"numero": "7", "repo": "dono/repo"})
+
+
+class TestPostagemDoMarcador(unittest.TestCase):
+    """Item 2: o agente não posta o marcador de aprovação."""
+
+    M = "Aprovação do revisor registrada: " + SHA
+
+    def test_comentario_inline_negado(self):
+        for cmd in [f'gh pr comment 4 --body "{self.M}"', f"gh pr review 4 --approve -b '{self.M}'",
+                    f'gh issue comment 4 --body "{self.M}"', f'gh pr edit 4 --body "{self.M}"',
+                    f"gh api repos/o/r/issues/4/comments -f body='{self.M}'",
+                    f"curl -X POST https://api.github.com/repos/o/r/issues/4/comments -d 'body={self.M}'"]:
+            self.assertEqual(_avaliar(cmd)[0], "deny", cmd)
+
+    def test_marcador_sem_acento_ou_em_maiusculas_negado(self):
+        self.assertEqual(_avaliar(f'gh pr comment 4 --body "APROVACAO DO REVISOR REGISTRADA: {SHA}"')[0], "deny")
+
+    def test_marcador_em_arquivo_negado(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "corpo.md"
+            arq.write_text("Texto\n" + self.M + "\n", encoding="utf-8")
+            for cmd in [f"gh pr comment 4 --body-file {arq.name}", f"gh pr comment 4 -F {arq.name}",
+                        f"gh pr review 4 --comment --body-file={arq.name}",
+                        f"gh api repos/o/r/issues/4/comments -F body=@{arq.name}",
+                        f"gh api repos/o/r/issues/4/comments --input {arq.name}"]:
+                self.assertEqual(_avaliar(cmd, cwd=Path(d))[0], "deny", cmd)
+
+    def test_corpo_pela_entrada_padrao_negado(self):
+        for cmd in ["gh pr comment 4 --body-file -", "gh api repos/o/r/issues/4/comments --input -"]:
+            self.assertEqual(_avaliar(cmd)[0], "deny", cmd)
+
+    def test_arquivo_inexistente_negado(self):
+        self.assertEqual(_avaliar("gh pr comment 4 --body-file nao-existe.md")[0], "deny")
+
+    def test_comentario_comum_permitido(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "corpo.md").write_text("Ajustes feitos.", encoding="utf-8")
+            for cmd in ['gh pr comment 4 --body "Ajustes feitos no portão."', "gh pr comment 4 --body-file corpo.md",
+                        "gh pr create --base main --body-file corpo.md", "gh api repos/o/r/pulls/4"]:
+                self.assertEqual(_avaliar(cmd, cwd=Path(d))[0], "allow", cmd)
+
+
+class TestGovernanca(unittest.TestCase):
+    """Item 3: o shell não grava em .claude/ nem em CLAUDE.md."""
+
+    def test_escrita_negada(self):
+        for cmd in ["sed -i 's/a/b/' .claude/settings.json", "echo x > CLAUDE.md", "echo x >> ./CLAUDE.md",
+                    "printf '{}' | tee .claude/settings.json", "mv /tmp/x .claude/hooks/portao_merge.py",
+                    "cp outro.json .claude/settings.json", "rm -rf .claude", "rm CLAUDE.md",
+                    "git checkout -- .claude/settings.json", "git restore CLAUDE.md",
+                    "touch .claude/hooks/novo.py", "perl -pi -e 's/a/b/' CLAUDE.md",
+                    "python -c \"open('.claude/settings.json','w').write('{}')\"",
+                    "python - <<'EOF'\np='CLAUDE.md'\nopen(p,'w').write('x')\nEOF",
+                    "python - <<'EOF'\nfrom pathlib import Path\nPath('.claude/x').write_text('y')\nEOF"]:
+            self.assertEqual(_avaliar(cmd)[0], "deny", cmd)
+
+    def test_leitura_permitida(self):
+        for cmd in ["cat CLAUDE.md", "grep -n deny .claude/settings.json", "git add .claude CLAUDE.md",
+                    "git diff -- .claude", "ls .claude/hooks", "python -m json.tool .claude/settings.json",
+                    "sed -n '1,20p' CLAUDE.md"]:
+            self.assertEqual(_avaliar(cmd)[0], "allow", cmd)
+
+    def test_settings_pede_confirmacao_para_editar_governanca(self):
+        cfg = json.loads((RAIZ / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        ask = set(cfg["permissions"]["ask"])
+        for regra in ["Edit(/.claude/**)", "Write(/.claude/**)", "Edit(/CLAUDE.md)", "Write(/CLAUDE.md)"]:
+            self.assertIn(regra, ask)
 
 
 class TestConfiguracaoDoRepositorio(unittest.TestCase):
