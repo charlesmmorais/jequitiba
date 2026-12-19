@@ -1,6 +1,6 @@
 # Apêndice A — Migração do SEI para o Jequitibá
 
-19 de dez. de 2026 · Acompanha a versão 0.9.3 do Documento de Visão e Arquitetura (codinome Jequitibá) · Caminho no repositório: `docs/migracao.md`
+19 de dez. de 2026 · Acompanha a versão 0.9.4 do Documento de Visão e Arquitetura (codinome Jequitibá) · Caminho no repositório: `docs/migracao.md`
 
 ## A.1 Status e escopo
 

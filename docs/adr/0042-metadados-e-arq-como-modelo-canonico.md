@@ -1,6 +1,7 @@
 # ADR 0042 · Esquema de metadados do e-ARQ Brasil v2 como modelo canônico
 
 - **Status:** aceito pelo revisor humano em 19/12/2026, com a revisão v0.9.3 do documento de visão (`docs/propostas/v0.9.3.md`). O item 2 inclui o acréscimo pedido na aprovação: algoritmo de hash e de assinatura identificados, por causa da transição pós-quântica (proposta v0.9.4). Origem: `docs/conformidade/e-arq-v2.md`, onde aparece como "ADR 0041" (renumerado: 0041 já existe).
+- **Alterado pelo ADR 0044 (19/12/2026):** nas raízes de Merkle, o campo único `sig_alg` foi substituído pela lista `signatures` (`alg`, `key_id`, `value`); a raiz só é válida se todas as assinaturas forem válidas.
 - **Prazo:** aprovar antes da fatia F09 do M0, porque o formato do `audit_ledger` e da cadeia de hash é fixado ali. As tabelas de `Volume` e `DigitalComponent` nascem no M2 e no M3.
 - **Relacionados:** ADR 0003 (documento canônico), ADR 0029 (auditoria em duas etapas), ADR 0043 (registro de acesso); RF-ARQ-05, RF-ARQ-09, RF-ARQ-10.
 
