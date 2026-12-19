@@ -37,9 +37,9 @@ Detalhe em `docs/propostas/v0.9.4.md` e no ADR 0044.
 
 | ID | Pergunta | Opção em uso | Estado |
 | --- | --- | --- | --- |
-| P-23 | Borda pública: aceitar cliente sem troca de chaves híbrida? | Sim no portal do cidadão e no verificador público, com métrica por órgão; não na API de órgãos nem em conexões internas | **Respondida** em 19/12/2026 (aprovada com a v0.9.4) |
-| P-24 | Hash da trilha: manter SHA-256 ou adotar SHA-384 para registros novos? | Manter SHA-256 com `hash_alg` em cada registro (troca futura sem migração); reavaliar no M12 | **Respondida** em 19/12/2026 (aprovada com a v0.9.4); reavaliar no M12 |
-| P-25 | Keycloak e TLS híbrido (imagem oficial com JDK 21, V-46) | Opção (c): Envoy no mesmo namespace de rede do Keycloak, TLS híbrido e acesso só por `localhost`; removido quando a imagem oficial trouxer o JDK 25 (ADR 0045) | **Respondida** em 19/12/2026 |
+| P-23 | Borda pública: aceitar cliente sem troca de chaves híbrida? | Sim no portal do cidadão e no verificador público, com métrica por órgão; não na API de órgãos nem em conexões internas | **Respondida** em 19/12/2026 (opção da proposta confirmada pelo revisor) |
+| P-24 | Hash da trilha: manter SHA-256 ou adotar SHA-384 para registros novos? | Manter SHA-256 com `hash_alg` em cada registro (troca futura sem migração); reavaliar no M12 | **Respondida** em 19/12/2026 (opção da proposta confirmada pelo revisor); reavaliar no M12 |
+| P-25 | Keycloak e TLS híbrido (imagem oficial com JDK 21, V-46) | Opção (c): Envoy no mesmo namespace de rede do Keycloak, TLS híbrido e acesso só por `localhost`; removido quando o Keycloak passar sozinho no item 11, qualquer que seja o JDK; saída para o PostgreSQL por `postgres_proxy` com `upstream_ssl` (ADR 0045, V-47) | **Respondida** em 19/12/2026 |
 | P-15 | Licença do projeto (P-07) e política de licenças de dependências | Sem cabeçalho de licença; aceitas MIT, Apache-2.0, BSD-2/3-Clause, ISC, MPL-2.0, Unicode-3.0 e Zlib; copyleft forte recusado. **Rever no M4:** DSS do `signer` é LGPL-2.1 (V-31); veraPDF é GPLv3+ ou MPLv2+ (V-32) | **Respondida** em 19/12/2026; revisão no M4 |
 | P-16 | Sistemas operacionais suportados para `make dev` | WSL2 + Docker Desktop no Windows (instalados pelo revisor antes da F02); Linux e macOS; validador de pacotes também em runner Windows | **Respondida** em 19/12/2026 |
 | P-17 | Pilha de observabilidade completa no `make dev`? | OTLP sempre; Prometheus, Loki, Tempo e Grafana só em `make dev-obs`; pilha completa na pipeline | **Respondida** em 19/12/2026 (proposta aceita) |
