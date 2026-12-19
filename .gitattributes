@@ -1,0 +1,3 @@
+# Scripts executados por sh ou python precisam de fim de linha LF também no Windows.
+*.sh text eol=lf
+*.py text eol=lf
