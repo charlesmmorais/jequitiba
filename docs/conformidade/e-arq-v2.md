@@ -1,11 +1,16 @@
-# Conformidade do Jequitibá com o e-ARQ Brasil v2
+# Apêndice B — Conformidade do Jequitibá com o e-ARQ Brasil v2
 
-Versão 0.1 · 19/12/2026 · Base: Documento de Visão e Arquitetura v0.9.2
+Versão 0.2 · 19/12/2026 · Acompanha a versão 0.9.3 do Documento de Visão e Arquitetura
+
+**Status: normativo** para a conformidade arquivística desde a v0.9.3 (P-22), subordinado ao Documento de Visão e Arquitetura. Em caso de divergência, vale o documento principal; o agente registra a divergência em `docs/perguntas.md`.
+
+Versão 0.1 (base v0.9.2): análise inicial. Versão 0.2: números de ADR e de pendência ajustados à v0.9.3, requisitos novos incorporados ao documento principal e correções na matriz (ver "Histórico" no fim).
 
 ## Fonte
 
-- e-ARQ Brasil, versão 2 (Resolução Conarq nº 50/2022), PDF oficial do Conarq, 225 páginas:
-  https://www.gov.br/conarq/pt-br/centrais-de-conteudo/publicacoes/EARQV203MAI2022.pdf
+- e-ARQ Brasil, versão 2 (Resolução Conarq nº 50/2022), PDF oficial, 225 páginas (V-34):
+  https://www.gov.br/arquivonacional/pt-br/servicos/publicacoes/e-arq-brasil_v2.pdf
+  (o link anterior, `gov.br/conarq/.../EARQV203MAI2022.pdf`, abre uma página do portal, não o arquivo)
 - A matriz `e-arq-v2-matriz.csv` traz os **391 requisitos** da Parte II extraídos do PDF, com o texto oficial e a obrigatoriedade: 239 obrigatórios (O), 134 altamente desejáveis (AD) e 18 facultativos (F).
 - O esquema de metadados (Parte II, Metadados) ainda não foi mapeado elemento a elemento. Isso é tarefa do M5 (ver "Modelo de metadados").
 
@@ -24,17 +29,19 @@ Versão 0.1 · 19/12/2026 · Base: Documento de Visão e Arquitetura v0.9.2
 
 | Situação | Obrigatórios | Todos |
 | --- | ---: | ---: |
-| Atendido | 86 | 167 |
-| Previsto, a detalhar | 83 | 119 |
+| Atendido | 85 | 163 |
+| Previsto, a detalhar | 83 | 120 |
 | Parcial | 27 | 32 |
-| Lacuna | 38 | 62 |
-| Infraestrutura | 5 | 10 |
+| Lacuna | 39 | 63 |
+| Infraestrutura | 5 | 12 |
 | Não se aplica | 0 | 1 |
 | **Total** | **239** | **391** |
 
 Leitura: a arquitetura cobre bem segurança, criptografia, assinatura, pesquisa, fluxo de trabalho, disponibilidade e interoperabilidade. As lacunas obrigatórias se concentram em quatro temas: **documentos não digitais e híbridos**, **procedimentos de protocolo** (volumes, juntada, desentranhamento etc.), **preservação digital** e **trilha de acesso**. Nenhuma lacuna exige mudar a arquitetura; todas cabem em requisitos novos e em duas ADRs.
 
-## Requisitos novos propostos (para a v0.9.3)
+## Requisitos novos (incorporados na v0.9.3)
+
+Os requisitos abaixo foram aprovados e estão nas seções 6 e 7 do documento principal, com o marco detalhado lá. O RF-ARQ-12 começa no M0 (negativas de acesso), por causa do ADR 0043. A segregação de funções virou o RF-ORG-06 (M1).
 
 | ID proposto | Requisito | e-ARQ | Marco |
 | --- | --- | --- | --- |
@@ -55,16 +62,16 @@ Ajustes em itens existentes:
 
 - **Cedar:** regra de segregação de funções que impede papéis com direitos conflitantes na mesma pessoa (7.2.18, obrigatório). Entra no M1.
 - **Grau de sigilo:** a v1.0 atende o grau Reservado; Secreto e Ultrassecreto seguem fora da v1.0 por decisão de escopo já registrada. A matriz deve declarar isso em vez de contar como atendido.
-- **Marca d’água digital** (7.7.1, obrigatório): decidir se o Jequitibá extrai informação de marca d’água (componente nos `doc-workers`) ou se registra a dispensa quando o órgão não usa marca d’água. Pendência P-18.
+- **Marca d’água digital** (7.7.1, obrigatório): decidir se o Jequitibá extrai informação de marca d’água (componente nos `doc-workers`) ou se registra a dispensa quando o órgão não usa marca d’água. Pendência **P-21** (opção conservadora aprovada: dispensa registrada por órgão como padrão; extrator só para quem declarar uso; nada antes do M5).
 
-## ADRs novas
+## ADRs novas (aceitas na v0.9.3)
 
-- **ADR 0041 · Esquema de metadados do e-ARQ v2 como modelo canônico.** As entidades do e-ARQ (Documento, Volume, Processo/Dossiê, Componente digital, Classe, Evento de gestão do ciclo de vida, Evento de gestão do processo, Evento de gerenciamento de classe, Evento de preservação e Agente) passam a ter correspondência explícita no domínio. Hoje faltam `Volume`, `ComponenteDigital` como entidade própria e a tipagem dos quatro grupos de eventos sobre o `audit_ledger`. A exportação OAIS (RF-ARQ-05) sai desse modelo, sem conversão ad hoc.
-- **ADR 0042 · Registro de acesso (leitura).** A trilha atual grava só mutações. O e-ARQ exige registrar acesso e tentativa de acesso. O volume de leituras é muito maior que o de mutações, então o registro vai numa tabela particionada própria (`access_log`), gravada de forma assíncrona e sem amostragem, com retenção definida pelo órgão e incluída na cadeia de hash do sequenciador (ADR 0029). Negativas de acesso são gravadas sempre.
+- **ADR 0042 · Esquema de metadados do e-ARQ v2 como modelo canônico** (`docs/adr/0042-metadados-e-arq-como-modelo-canonico.md`). As entidades do e-ARQ (Documento, Volume, Processo/Dossiê, Componente digital, Classe, Evento de gestão do ciclo de vida, Evento de gestão do processo, Evento de gerenciamento de classe, Evento de preservação e Agente) passam a ter correspondência explícita no domínio. Faltavam `Volume`, o componente digital (`DigitalComponent`) como entidade própria e a tipagem dos quatro grupos de eventos sobre o `audit_ledger`. A exportação OAIS (RF-ARQ-05) sai desse modelo, sem conversão ad hoc.
+- **ADR 0043 · Registro de acesso (leitura)** (`docs/adr/0043-registro-de-acesso.md`). A trilha atual grava só mutações. O e-ARQ exige registrar acesso e tentativa de acesso. O volume de leituras é muito maior que o de mutações, então o registro vai numa tabela particionada própria (`access_log`), gravada de forma assíncrona e sem amostragem, com retenção definida pelo órgão e incluída na cadeia de hash do sequenciador (ADR 0029). Negativas de acesso são gravadas sempre.
 
 ## Modelo de metadados
 
-O e-ARQ define o esquema em sete grupos (Documento, Eventos de gestão, Classe, Eventos de gerenciamento da classe, Componente digital, Eventos de preservação e Agente), cada elemento obrigatório, obrigatório se aplicável ou facultativo. O mapeamento elemento a elemento para o esquema de dados do Jequitibá é entregável do M5 (arquivo `docs/conformidade/e-arq-v2-metadados.csv`), e a ADR 0041 deve ser aprovada antes do M2, porque `Volume` e os tipos de evento afetam tabelas criadas nesse marco.
+O e-ARQ define o esquema em sete grupos (Documento, Eventos de gestão, Classe, Eventos de gerenciamento da classe, Componente digital, Eventos de preservação e Agente), cada elemento obrigatório, obrigatório se aplicável ou facultativo. O mapeamento elemento a elemento para o esquema de dados do Jequitibá é entregável do M5 (arquivo `docs/conformidade/e-arq-v2-metadados.csv`), e a ADR 0042 (aceita na v0.9.3) vale antes do M2, porque `Volume` e os tipos de evento afetam tabelas criadas nesse marco.
 
 ## Limites desta matriz
 
@@ -77,3 +84,10 @@ O e-ARQ define o esquema em sete grupos (Documento, Eventos de gestão, Classe, 
 1. A matriz é a fonte de verdade da conformidade arquivística. Todo PR que toca `crates/records`, captura, auditoria ou destinação atualiza as linhas afetadas, com a evidência na coluna "Onde".
 2. Critério de saída do M5: nenhum requisito **obrigatório** em "Lacuna" ou "Previsto, a detalhar", salvo os que tiverem decisão registrada em ADR ou em `docs/perguntas.md`.
 3. Mudança de situação para "Atendido" exige teste automatizado ou roteiro de verificação citado na linha.
+
+## Histórico
+
+| Versão | Mudanças |
+| --- | --- |
+| 0.1 | Análise inicial sobre a v0.9.2 |
+| 0.2 | Apêndice B normativo (P-22). ADRs renumeradas (0041 → 0042, 0042 → 0043) e pendência P-18 → P-21, porque os números já estavam em uso. Link do PDF trocado pelo do Arquivo Nacional. Correções na matriz aprovadas com a v0.9.3: backup e restauração (7.1.1–7.1.9, 8.2.1, 9.3.2) no M10; 9.3.5 como Lacuna no M5 (RF-ARQ-10); 9.3.1 e 9.3.4 como Infraestrutura; 7.9.3 no M3, 7.9.6 no M5 e 7.9.4 como Previsto, a detalhar no M3 |

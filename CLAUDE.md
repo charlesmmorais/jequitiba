@@ -1,6 +1,6 @@
 # Jequitibá
 
-Fonte normativa: `docs/visao-arquitetura.md` e o Apêndice A em `docs/migracao.md`.
+Fonte normativa: `docs/visao-arquitetura.md`, o Apêndice A em `docs/migracao.md` e o Apêndice B em `docs/conformidade/` (e-ARQ Brasil v2).
 Leia a seção 1 do documento antes de qualquer tarefa. Onde algo divergir, vale o documento.
 
 ## Regras invioláveis
