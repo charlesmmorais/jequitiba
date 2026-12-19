@@ -1,0 +1,52 @@
+format: jequitiba.flow/v0.1
+id: contratacao
+version: "0.1.0"
+start: preparar
+rules:
+  apto:
+    all:
+      - {field: pesquisa_revisada, eq: true}
+      - {field: estimativa_centavos, gt: 0}
+      - {field: pendencias, eq: 0}
+states:
+  preparar:
+    type: task
+    role: planejamento
+    due_days: 5
+    events:
+      enviar: {to: consultar, requires: [etp, pesquisa, tr, minuta], guard: apto}
+  consultar:
+    type: call
+    flow: juridico
+    version: "0.1.0"
+    inputs: [tr, minuta]
+    events:
+      favoravel: {to: decidir}
+      ajustar: {to: corrigir}
+      contrario: {to: decidir_apos_contrario}
+  corrigir:
+    type: task
+    role: planejamento
+    due_days: 3
+    events:
+      revisar: {to: preparar, requires: [resposta, tr], reason: true}
+  decidir:
+    type: task
+    role: autoridade
+    due_days: 2
+    separate_from: preparar
+    events:
+      autorizar: {to: autorizada, requires: [parecer, tr, minuta], guard: apto, a3: true, reason: true}
+      devolver: {to: corrigir, reason: true}
+      negar: {to: encerrada, reason: true, a3: true}
+  decidir_apos_contrario:
+    type: task
+    role: autoridade
+    due_days: 2
+    separate_from: preparar
+    events:
+      autorizar: {to: autorizada, requires: [parecer, tr, minuta], guard: apto, a3: true, reason: true, reason_cites: [parecer]}
+      devolver: {to: corrigir, requires: [parecer], reason: true, reason_cites: [parecer]}
+      negar: {to: encerrada, requires: [parecer], reason: true, reason_cites: [parecer], a3: true}
+  autorizada: {type: end}
+  encerrada: {type: end}

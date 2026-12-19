@@ -60,6 +60,16 @@ Detalhe em `docs/propostas/v0.9.5.md`.
 | P-28 | Formato de entrada do importador genérico | E-ARK SIP em BagIt (canônico) e CSV + arquivos em BagIt (simplificado), ambos com manifesto assinado pelo órgão | **Respondida** em 19/12/2026 |
 | P-29 | Instrumentos arquivísticos de estados e municípios | Estados e municípios importam o próprio plano de classificação e a própria tabela de temporalidade no mesmo formato da planilha do Arquivo Nacional; o assistente não exige instrumento federal | **Respondida** em 19/12/2026 |
 
+## Da proposta v0.9.6 (19/12/2026)
+
+Detalhe em `docs/propostas/v0.9.6.md`. Na proposta original eram P-27 a P-29; foram renumeradas porque esses números são da v0.9.5.
+
+| ID | Pergunta | Opção conservadora em uso | Estado |
+| --- | --- | --- | --- |
+| P-30 | Quais tipos podem iniciar em modo controlado no piloto? | Somente tipos fictícios vinculados explicitamente no laboratório; os demais seguem guiados | Aberta |
+| P-31 | Qual atribuição institucional pode ativar versões e autorizar migração individual? | Sem concessão implícita ao publicador; fora do laboratório, bloqueado até existir política aprovada | Aberta |
+| P-32 | Como tratar alteração durante uma consulta já distribuída? | Preservar o trabalho anterior, sinalizar revisão superada e exigir reenvio explícito, sem reaproveitar automaticamente o resultado | Aberta |
+
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.

@@ -1,0 +1,26 @@
+format: jequitiba.flow/v0.1
+id: juridico
+version: "0.1.0"
+start: analisar
+inputs: [tr, minuta]
+outputs: [parecer]
+states:
+  analisar:
+    type: task
+    role: advogado
+    due_days: 5
+    events:
+      submeter: {to: revisar, requires: [tr, minuta, parecer]}
+  revisar:
+    type: task
+    role: chefia_juridica
+    separate_from: analisar
+    due_days: 2
+    events:
+      refazer: {to: analisar, reason: true}
+      aprovar: {to: favoravel, requires: [parecer], a3: true}
+      recomendar: {to: ajustar, requires: [parecer], reason: true, a3: true}
+      ressalvar: {to: contrario, requires: [parecer], reason: true, a3: true}
+  favoravel: {type: end}
+  ajustar: {type: end}
+  contrario: {type: end}

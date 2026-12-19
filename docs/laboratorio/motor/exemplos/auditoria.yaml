@@ -1,0 +1,41 @@
+format: jequitiba.flow/v0.1
+id: auditoria
+version: "0.1.0"
+start: examinar
+rules:
+  comprovado:
+    all:
+      - {field: evidencias_validas, gt: 0}
+      - {field: pendencias, eq: 0}
+states:
+  examinar:
+    type: task
+    role: auditor
+    due_days: 10
+    events:
+      apontar: {to: responder, requires: [achado, evidencia]}
+      sem_achados: {to: concluida, requires: [relatorio], reason: true, a3: true}
+  responder:
+    type: task
+    role: gestor_auditado
+    due_days: 5
+    events:
+      propor: {to: monitorar, requires: [plano, manifestacao]}
+      contestar: {to: examinar, requires: [manifestacao], reason: true}
+  monitorar:
+    type: task
+    role: auditor
+    separate_from: responder
+    due_days: 15
+    events:
+      complementar: {to: responder, reason: true}
+      verificar: {to: concluir, requires: [evidencia_execucao], guard: comprovado}
+  concluir:
+    type: task
+    role: chefia_auditoria
+    separate_from: monitorar
+    due_days: 2
+    events:
+      devolver: {to: monitorar, reason: true}
+      aprovar: {to: concluida, requires: [relatorio], guard: comprovado, a3: true}
+  concluida: {type: end}
