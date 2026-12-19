@@ -1,0 +1,34 @@
+# Perguntas abertas
+
+Regra (seção 1, item 3): dúvida não especificada é registrada aqui; até a resposta, vale a opção mais conservadora, anotada como suposição.
+
+## Herdadas do documento de visão (seção 1)
+
+P-01 a P-08 estão descritas na seção 1 de `docs/visao-arquitetura.md`, que é a fonte delas. P-03 está resolvida (v0.7).
+
+## Abertas no planejamento do M0 (19/12/2026)
+
+Detalhe e contexto em `docs/marcos/M0.md`, seção 6.
+
+| ID | Pergunta | Opção conservadora em uso | Estado |
+| --- | --- | --- | --- |
+| P-09 | Quem cria a `main`? | O revisor autorizou o agente a configurar o GitHub; o agente fez o commit inicial na `main` (conteúdo original, sem alterações) antes da proteção, em 19/12/2026. Daí em diante, só por pull request | **Respondida** em 19/12/2026 |
+| P-10 | Quem emite os SVIDs SPIFFE nos perfis `compose` e `kind`? | SPIRE só no `k8s-onprem`/`kind`; CA de desenvolvimento com IDs SPIFFE no `compose`; verificador único no `core` (ADR 0040) | **Respondida** em 19/12/2026 |
+| P-11 | Selo PKCS#11 do OpenBao 2.7 virou plugin externo | ADR 0028 mantido; plugin e biblioteca PKCS#11 na imagem; SHA-256 do plugin conferido na esteira (V-27) | **Respondida** em 19/12/2026 |
+| P-12 | O Object Lock do SeaweedFS impede apagar versão travada? | O teste de contrato CT-01 a CT-10 do M0 decide, rodando contra a 4.58; se falhar, nova pergunta + ADR trocando o backend do `compose` | **Respondida** em 19/12/2026 (procedimento) |
+| P-13 | Âncora de auditoria sem carimbo RFC 3161 até o M4 (o `signer` só chega no M4) | Raiz de Merkle em objeto WORM sem carimbo no M0; carimbo no M4 | **Respondida** em 19/12/2026 (proposta aceita) |
+| P-14 | Repositório público ou privado? Qual registro de imagens? | Registro `ghcr.io`. Visibilidade: primeiro privado; depois **público**, por decisão da P-19 | **Respondida** em 19/12/2026 |
+| P-18 | Identidade do agente no GitHub | Sem conta separada: equipe de duas pessoas (revisor + agente), pull requests saem da conta do revisor (ADR 0041) | **Retirada** em 19/12/2026 |
+| P-19 | Como cumprir o C6 com a conta no plano Free? | Repositório **público** desde 19/12/2026, com *ruleset* `proteger-main`. Sem arquivo de licença até a P-07. C6 redefinido pelo ADR 0041 | **Respondida** em 19/12/2026 |
+| P-20 | O agente pode fazer merge? | Sim, conforme o ADR 0041 (verificações verdes; caminhos críticos só com "aprovado" do revisor registrado). **Até o merge do ADR 0041 pelo revisor, o agente não faz merge** | Aguarda aprovação do ADR 0041 |
+| P-15 | Licença do projeto (P-07) e política de licenças de dependências | Sem cabeçalho de licença; aceitas MIT, Apache-2.0, BSD-2/3-Clause, ISC, MPL-2.0, Unicode-3.0 e Zlib; copyleft forte recusado. **Rever no M4:** DSS do `signer` é LGPL-2.1 (V-31); veraPDF é GPLv3+ ou MPLv2+ (V-32) | **Respondida** em 19/12/2026; revisão no M4 |
+| P-16 | Sistemas operacionais suportados para `make dev` | Linux, macOS e Windows com WSL2 + Docker; validador de pacotes também em runner Windows | Aberta (resposta veio com o campo em branco) |
+| P-17 | Pilha de observabilidade completa no `make dev`? | OTLP sempre; Prometheus, Loki, Tempo e Grafana só em `make dev-obs`; pilha completa na pipeline | **Respondida** em 19/12/2026 (proposta aceita) |
+
+## Suposições em vigor (M0)
+
+- S-1: *claim* `tenant_id` no JWT, um tenant por token.
+- S-2: suíte de isolamento do M0 com esquema de teste separado, nunca migrado em produção.
+- S-3: ADRs 0001–0039 transcrevem a seção 10 sem mudar decisões.
+- S-4: `audit_ledger` particionado por mês de `at`.
+- S-5: pipeline no GitHub Actions.
