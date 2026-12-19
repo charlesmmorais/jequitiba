@@ -24,12 +24,11 @@ PADROES = _comum.padroes_codeowners(RAIZ)
 
 
 SHA = "a" * 40
-SHA_ANTIGO = "b" * 40
 
 
-def _pr(arquivos, comentarios=(), verificacoes=(), base="main", head=SHA):
+def _pr(arquivos, comentarios=(), verificacoes=(), base="main"):
     return lambda numero, repo=None: {
-        "number": 1, "baseRefName": base, "headRefOid": head,
+        "number": 1, "baseRefName": base,
         "files": [{"path": a} for a in arquivos],
         "comments": [{"body": c} for c in comentarios],
         "statusCheckRollup": list(verificacoes),
@@ -95,33 +94,20 @@ class TestMerge(unittest.TestCase):
         pr = _pr(["docs/marcos/M0.md"], verificacoes=[{"name": "ci", "status": "IN_PROGRESS", "conclusion": ""}])
         self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "deny")
 
-    def test_caminho_critico_sem_aprovacao_negado(self):
-        pr = _pr(["docs/adr/0046-x.md"], verificacoes=self.OK)
-        decisao, motivo = _avaliar("gh pr merge 5 --squash", pr)
-        self.assertEqual(decisao, "deny")
-        self.assertIn("docs/adr/0046-x.md", motivo)
+    def test_caminho_critico_sempre_negado_ao_agente(self):
+        """Adendo 2 do ADR 0041: PR com caminho crítico é mesclado só pelo revisor, no GitHub."""
+        for arquivo in ["db/migrations/202612190000_x.sql", "policies/base.cedar", "crates/crypto/src/lib.rs",
+                        "deploy/openbao/politica.hcl", ".claude/settings.json", "CLAUDE.md"]:
+            pr = _pr(["docs/marcos/M0.md", arquivo], verificacoes=self.OK)
+            decisao, motivo = _avaliar("gh pr merge 5 --squash", pr)
+            self.assertEqual(decisao, "deny", arquivo)
+            self.assertIn(arquivo, motivo)
+            self.assertIn("revisor", motivo)
 
-    def test_caminho_critico_com_aprovacao_do_commit_atual_permitido(self):
-        pr = _pr([".claude/settings.json"], comentarios=[f"{pm.MARCADOR_APROVACAO}: {SHA}"], verificacoes=self.OK)
-        self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "allow")
-
-    def test_aprovacao_de_commit_antigo_negada(self):
-        """Item 1: commit novo invalida a aprovação."""
-        pr = _pr([".claude/settings.json"], comentarios=[f"{pm.MARCADOR_APROVACAO}: {SHA_ANTIGO}"],
-                 verificacoes=self.OK, head=SHA)
-        decisao, motivo = _avaliar("gh pr merge 5 --squash", pr)
-        self.assertEqual(decisao, "deny")
-        self.assertIn(SHA, motivo)
-
-    def test_aprovacao_sem_sha_completo_negada(self):
-        for corpo in [pm.MARCADOR_APROVACAO, f"{pm.MARCADOR_APROVACAO}: \"Aprovado\"",
-                      f"{pm.MARCADOR_APROVACAO}: {SHA[:7]}"]:
-            pr = _pr(["CLAUDE.md"], comentarios=[corpo], verificacoes=self.OK)
-            self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "deny", corpo)
-
-    def test_aprovacao_sha_em_maiusculas_aceita(self):
-        pr = _pr(["CLAUDE.md"], comentarios=[f"{pm.MARCADOR_APROVACAO}: {SHA.upper()}"], verificacoes=self.OK)
-        self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "allow")
+    def test_comentario_de_aprovacao_nao_libera_mais(self):
+        """O marcador antigo não tem mais efeito: nenhum comentário libera merge de caminho crítico."""
+        pr = _pr(["CLAUDE.md"], comentarios=[f"Aprovação do revisor registrada: {SHA}"], verificacoes=self.OK)
+        self.assertEqual(_avaliar("gh pr merge 5 --squash", pr)[0], "deny")
 
     def test_base_diferente_de_main_negada(self):
         pr = _pr(["README.md"], verificacoes=self.OK, base="develop")
@@ -142,43 +128,15 @@ class TestMerge(unittest.TestCase):
         self.assertEqual(vistos, {"numero": "7", "repo": "dono/repo"})
 
 
-class TestPostagemDoMarcador(unittest.TestCase):
-    """Item 2: o agente não posta o marcador de aprovação."""
+class TestComentarios(unittest.TestCase):
+    """Sem o marcador, comentar e consultar a API não passam mais pelo portão."""
 
-    M = "Aprovação do revisor registrada: " + SHA
-
-    def test_comentario_inline_negado(self):
-        for cmd in [f'gh pr comment 4 --body "{self.M}"', f"gh pr review 4 --approve -b '{self.M}'",
-                    f'gh issue comment 4 --body "{self.M}"', f'gh pr edit 4 --body "{self.M}"',
-                    f"gh api repos/o/r/issues/4/comments -f body='{self.M}'",
-                    f"curl -X POST https://api.github.com/repos/o/r/issues/4/comments -d 'body={self.M}'"]:
-            self.assertEqual(_avaliar(cmd)[0], "deny", cmd)
-
-    def test_marcador_sem_acento_ou_em_maiusculas_negado(self):
-        self.assertEqual(_avaliar(f'gh pr comment 4 --body "APROVACAO DO REVISOR REGISTRADA: {SHA}"')[0], "deny")
-
-    def test_marcador_em_arquivo_negado(self):
-        with tempfile.TemporaryDirectory() as d:
-            arq = Path(d) / "corpo.md"
-            arq.write_text("Texto\n" + self.M + "\n", encoding="utf-8")
-            for cmd in [f"gh pr comment 4 --body-file {arq.name}", f"gh pr comment 4 -F {arq.name}",
-                        f"gh pr review 4 --comment --body-file={arq.name}",
-                        f"gh api repos/o/r/issues/4/comments -F body=@{arq.name}",
-                        f"gh api repos/o/r/issues/4/comments --input {arq.name}"]:
-                self.assertEqual(_avaliar(cmd, cwd=Path(d))[0], "deny", cmd)
-
-    def test_corpo_pela_entrada_padrao_negado(self):
-        for cmd in ["gh pr comment 4 --body-file -", "gh api repos/o/r/issues/4/comments --input -"]:
-            self.assertEqual(_avaliar(cmd)[0], "deny", cmd)
-
-    def test_arquivo_inexistente_negado(self):
-        self.assertEqual(_avaliar("gh pr comment 4 --body-file nao-existe.md")[0], "deny")
-
-    def test_comentario_comum_permitido(self):
+    def test_comentarios_e_api_permitidos(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "corpo.md").write_text("Ajustes feitos.", encoding="utf-8")
             for cmd in ['gh pr comment 4 --body "Ajustes feitos no portão."', "gh pr comment 4 --body-file corpo.md",
-                        "gh pr create --base main --body-file corpo.md", "gh api repos/o/r/pulls/4"]:
+                        "gh pr comment 4 --body-file -", "gh pr create --base main --body-file corpo.md",
+                        "gh api repos/o/r/pulls/4", "gh pr review 4 --comment -b ok"]:
                 self.assertEqual(_avaliar(cmd, cwd=Path(d))[0], "allow", cmd)
 
 
