@@ -1,6 +1,6 @@
 # ADR 0041 · Equipe de duas pessoas e merge pelo agente
 
-- **Status:** aceito pelo revisor humano em 19/12/2026 (merge do pull request #1). **Adendo de 19/12/2026** (revisão da F01, no fim deste arquivo): aprovação presa ao commit, marcador postado só pelo revisor, governança do agente protegida e risco residual da conta única.
+- **Status:** aceito pelo revisor humano em 19/12/2026 (merge do pull request #1). **Adendo 1 de 19/12/2026** (revisão da F01): aprovação presa ao commit, marcador postado só pelo revisor, governança do agente protegida e risco residual da conta única. **Adendo 2 de 19/12/2026** (proposto): governança simplificada; o revisor faz o merge de todo pull request com caminho crítico e o marcador deixa de existir. Os dois adendos estão no fim deste arquivo.
 - **Altera:** ADR 0031 e a seção 15 ("Papéis" e "Caminhos com revisão humana obrigatória"), além do critério C6 do M0.
 - **Relacionados:** ADR 0031 (desenvolvimento por Claude Code com guardrails verificáveis); `docs/marcos/M0.md`; perguntas P-09, P-18 e P-19.
 
@@ -64,3 +64,51 @@ O agente trabalha com a conta GitHub do revisor. Os controles acima leem o texto
 Mitigações em vigor: ruleset da `main` sem exceções no servidor; *status checks* obrigatórios a partir da F02; histórico de comentários e da *timeline* do pull request visível ao revisor; mudanças em `.claude/` e `CLAUDE.md` tratadas como mudança de segurança. **Conferência do revisor:** antes de considerar um merge válido, o revisor confere que o comentário de aprovação com o SHA foi escrito por ele.
 
 A solução definitiva é uma credencial separada para o agente, **sem permissão de merge**, de modo que o servidor exija a aprovação de outra conta. Registrada como pendência **P-26** em `docs/perguntas.md`.
+
+## Adendo 2 de 19/12/2026 · Governança simplificada
+
+- **Status:** proposto pelo revisor em 19/12/2026. Entra em vigor quando o revisor fizer o merge do pull request que o traz. **Substitui** o adendo 1 nos itens 1 e 2 e ajusta a decisão (itens 3 a 5).
+
+### Contexto
+
+A equipe é o revisor humano, o agente de código e o Claude do chat. O risco a controlar é **erro**, não abuso. O adendo 1 criou um marcador de aprovação preso ao SHA e uma varredura de comentários para impedir o agente de se aprovar. Isso pesou no dia a dia sem cobrir o risco real, que é o agente mesclar por engano uma mudança sensível.
+
+### Decisão
+
+1. **Merge pelo agente:** só quando o pull request **não** toca caminho crítico e as verificações obrigatórias estão verdes, sempre por squash.
+2. **Pull request com caminho crítico:** o agente só abre e avisa o revisor. **O merge é sempre do revisor, pelo botão do GitHub.** O portão nega ao agente qualquer `gh pr merge` desse pull request, sem exceção. Não existe mais marcador de aprovação.
+3. **Caminhos críticos** (lista em `.github/CODEOWNERS`, lida pelo portão): `db/migrations/`, `policies/`, `crates/crypto/`, `deploy/openbao/`, `.claude/` e `CLAUDE.md`.
+4. **O portão fica com:**
+   - nada de push na `main` e nada de push forçado;
+   - merge só por squash e com as verificações verdes;
+   - merge negado ao agente em pull request com caminho crítico.
+
+   Saem o marcador com SHA e a varredura de comentários, `gh api` e `curl`.
+5. **Ficam:**
+   - as proibições de leitura de segredos;
+   - o gancho pós-edição;
+   - a trava de encerramento com a verificação falhando;
+   - os subagentes revisores de segurança e de RLS.
+6. **As confirmações (`ask`) de edição em `.claude/**` e `CLAUDE.md` saem**, porque não funcionavam no modo automático.
+7. **P-26** continua aberta, para quando houver outros colaboradores.
+
+### Aplicação
+
+O agente não afrouxa os controles que valem sobre ele mesmo. O pull request deste adendo aplica só o que não afrouxa nada:
+
+- o portão sem o marcador e sem a varredura de comentários, e com o merge de caminho crítico sempre negado ao agente, o que é mais restrito que o adendo 1;
+- os testes, o `CLAUDE.md`, o `REVIEW.md` e o documento de visão.
+
+O **revisor** aplica, por conta própria, o que reduz os controles do agente:
+
+- a lista reduzida do item 3 no `.github/CODEOWNERS`;
+- a remoção das regras `ask` do item 6 no `.claude/settings.json`;
+- se quiser, a remoção da trava do portão contra gravar em `.claude/` e `CLAUDE.md` pelo shell. O item 4 não a lista entre o que fica.
+
+Até lá, valem a lista atual do `CODEOWNERS`, as regras `ask` e a trava.
+
+### Consequências
+
+- O revisor faz todo merge de mudança crítica pelo GitHub; o agente faz os demais.
+- Nenhum comentário tem efeito de aprovação; a revisão do revisor é o próprio clique no merge.
+- Fica o risco residual do adendo 1: com a mesma conta, o agente conseguiria mesclar pela interface web ou pela API. A regra é de processo, o portão previne o erro, e a P-26 resolve quando houver mais pessoas.

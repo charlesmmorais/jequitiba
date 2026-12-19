@@ -17,9 +17,8 @@ Leia a seção 1 do documento antes de qualquer tarefa. Onde algo divergir, vale
 
 ## Git e merge (ADR 0041)
 - Nunca commit nem push na `main`; nunca push forçado. Um pull request por fatia vertical, citando os RFs.
-- Merge só por `gh pr merge --squash`, com verificações verdes. Caminho do `.github/CODEOWNERS` só com o comentário do revisor `Aprovação do revisor registrada: <SHA do commit atual>`; commit novo invalida a aprovação. O gancho `.claude/hooks/portao_merge.py` confere.
-- O agente nunca posta nem edita o marcador de aprovação: quem registra é o revisor.
-- `.claude/` e `CLAUDE.md` só mudam pelas ferramentas de edição, com confirmação do revisor; nunca pelo shell.
+- Merge só por `gh pr merge --squash`, com verificações verdes, e só de pull request que não toca caminho do `.github/CODEOWNERS`. Pull request com caminho crítico: abra e avise o revisor; **o merge é dele, pelo GitHub** (ADR 0041, adendo 2). O gancho `.claude/hooks/portao_merge.py` confere.
+- `.claude/` e `CLAUDE.md` só mudam pelas ferramentas de edição, nunca pelo shell.
 - Nunca mude regras ou segurança do repositório (ruleset, Actions, colaboradores) sem pedido explícito do revisor.
 - Mensagens de commit sem a linha "Claude-Session: ...".
 
