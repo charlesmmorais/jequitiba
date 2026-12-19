@@ -1,0 +1,21 @@
+id: orcamento-estimado
+applies_to_template: orcamento-estimado
+rules:
+  - id: orc-secoes
+    kind: deterministic
+    check: sections_not_empty
+    sections: [valor, metodologia, fontes]
+    severity: error
+    message: "Informe valor, metodologia e fontes da pesquisa de preços."
+  - id: orc-publicidade-justificada
+    kind: deterministic
+    check: field_consistency
+    rule: "case.fields.valor_estimado.sigiloso == false implies section_not_empty(publicidade)"
+    severity: error
+    message: "O valor só deixa de ser sigiloso com justificativa na fase de preparação (art. 34, caput, e art. 51, I)."
+  - id: orc-nivel-acesso
+    kind: deterministic
+    check: document_access_level_at_least
+    level: restricted
+    severity: error
+    message: "O orçamento estimado sigiloso não pode ter nível de acesso público."

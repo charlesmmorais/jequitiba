@@ -1,0 +1,16 @@
+texts:
+  - id: despacho-encaminha-juridico
+    name: Despacho — encaminhamento à área jurídica
+    body: >
+      Encaminhe-se à área jurídica para análise da minuta de instrumento convocatório e de
+      seus anexos, nos termos do regulamento interno de licitações e contratos.
+  - id: despacho-orcamento-controle
+    name: Despacho — disponibilização do orçamento a órgão de controle
+    body: >
+      Disponibilizo o orçamento estimado sigiloso ao órgão de controle solicitante, nos termos
+      do art. 34, § 3º, da Lei nº 13.303/2016, com registro desta disponibilização no processo.
+  - id: justificativa-publicidade-valor
+    name: Justificativa — publicidade do valor estimado
+    body: >
+      Decide-se tornar público o valor estimado desta contratação porque [descrever o motivo],
+      conforme faculta o art. 34 da Lei nº 13.303/2016, decisão tomada na fase de preparação.

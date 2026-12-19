@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jequitiba://campos/br.gov.exemplo.contratacao-tic-estatal-13303/contratacao-tic-estatal",
+  "title": "Campos estruturados da contratação de solução de TIC em estatal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["objeto_resumido", "natureza_objeto", "valor_estimado", "forma_contratacao"],
+  "properties": {
+    "objeto_resumido": { "type": "string", "title": "Objeto (resumo)", "minLength": 10, "maxLength": 300 },
+    "natureza_objeto": {
+      "type": "string",
+      "title": "Natureza do objeto",
+      "enum": ["bem_comum", "servico_comum", "bem_ou_servico_nao_comum"]
+    },
+    "valor_estimado": {
+      "type": "object",
+      "title": "Valor estimado do contrato",
+      "additionalProperties": false,
+      "required": ["centavos", "sigiloso"],
+      "properties": {
+        "centavos": { "type": "integer", "minimum": 0 },
+        "sigiloso": {
+          "type": "boolean",
+          "default": true,
+          "description": "Regra do art. 34 da Lei nº 13.303/2016: o valor é sigiloso, salvo decisão justificada de torná-lo público"
+        },
+        "justificativa_publicidade": {
+          "type": "string",
+          "minLength": 20,
+          "description": "Obrigatória quando sigiloso = false (art. 34, caput, e art. 51, I)"
+        }
+      },
+      "if": { "properties": { "sigiloso": { "const": false } } },
+      "then": { "required": ["justificativa_publicidade"] }
+    },
+    "forma_contratacao": {
+      "type": "string",
+      "title": "Forma de contratação",
+      "enum": ["licitacao_pregao", "licitacao_outro_procedimento", "dispensa_art_29", "inexigibilidade_art_30", "a_definir"]
+    },
+    "fundamento_contratacao_direta": {
+      "type": "string",
+      "title": "Fundamento da contratação direta (inciso do art. 29 ou do art. 30)"
+    },
+    "previsto_plano_anual": { "type": "boolean", "title": "Previsto no plano anual de contratações da empresa" },
+    "equipe_planejamento": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "integrante_requisitante": { "type": "string", "format": "uuid" },
+        "integrante_tecnico": { "type": "string", "format": "uuid" },
+        "integrante_administrativo": { "type": "string", "format": "uuid" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "forma_contratacao": { "enum": ["dispensa_art_29", "inexigibilidade_art_30"] } } },
+      "then": { "required": ["fundamento_contratacao_direta"] }
+    }
+  ]
+}

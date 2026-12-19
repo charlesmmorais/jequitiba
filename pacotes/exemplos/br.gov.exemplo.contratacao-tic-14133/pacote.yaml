@@ -1,0 +1,61 @@
+# Manifesto do pacote de conteúdo (formato jequitiba.pacote/v1 — esquema em ../esquema/pacote.schema.json)
+format: jequitiba.pacote/v1
+id: br.gov.exemplo.contratacao-tic-14133
+version: 1.0.0
+kind: content
+title: Contratação de soluções de TIC (Lei nº 14.133/2021)
+summary: >
+  Tipo de processo, roteiro, modelos de DFD, ETP, mapa de riscos e termo de referência,
+  checklists de conformidade e campos estruturados para contratar soluções de TIC
+  na administração pública federal sujeita à Lei nº 14.133/2021.
+publisher:
+  name: Exemplo — pacote de referência do formato
+  id: br.gov.exemplo
+  contact: pacotes@exemplo.gov.br
+license: CC-BY-4.0
+locale: pt-BR
+legal_basis:
+  - ref: "Lei nº 14.133/2021, art. 6º, XXIII"
+    topic: Conteúdo do termo de referência
+  - ref: "Lei nº 14.133/2021, art. 12, VII"
+    topic: Plano de contratações anual
+  - ref: "Lei nº 14.133/2021, art. 18, §§ 1º e 2º"
+    topic: Elementos do estudo técnico preliminar e itens mínimos obrigatórios
+  - ref: "Instrução Normativa SGD/ME nº 94/2022"
+    topic: Processo de contratação de soluções de TIC (órgãos do SISP)
+legal_review:
+  reviewed_on: "2026-12-19"
+  next_review_by: "2027-06-19"  # o catálogo avisa o órgão quando a revisão vence
+  note: >
+    Pacote de referência do formato. Antes de uso em produção, a base legal e os modelos
+    devem ser revisados pela área jurídica do órgão ou do publicador.
+applies_to:
+  regime: lei-14133
+  audience: [federal, sisp]
+  not_for: [estatais-lei-13303]   # estatais usam pacote próprio (Lei nº 13.303/2016 + regulamento interno)
+requires:
+  jequitiba_extension_api: ">=1.0 <2.0"
+  packages: []              # nenhum outro pacote; a classe arquivística é mapeada pelo órgão (ver tipos/)
+  extensions: []            # pacote 100% declarativo, sem extensão Wasm
+permissions: []             # pacotes de conteúdo não pedem permissões: não executam nada
+contents:
+  process_types:
+    - tipos/contratacao-solucao-tic.yaml
+  workflows:
+    - roteiros/contratacao-solucao-tic.yaml
+  templates:
+    - modelos/dfd.md
+    - modelos/etp.md
+    - modelos/mapa-riscos.md
+    - modelos/termo-referencia.md
+  checklists:
+    - checklists/etp.yaml
+    - checklists/termo-referencia.yaml
+  fields:
+    - campos/contratacao-tic.schema.json
+  standard_texts:
+    - textos/textos-padrao.yaml
+changelog:
+  - version: 1.0.0
+    date: "2026-12-19"
+    changes: Primeira versão do pacote de referência.

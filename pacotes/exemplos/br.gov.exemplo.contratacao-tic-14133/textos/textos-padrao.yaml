@@ -1,0 +1,17 @@
+# Textos padrão que a pessoa insere pelo editor (RF-DOC-08). Sem variáveis ocultas.
+texts:
+  - id: despacho-encaminha-juridico
+    name: Despacho — encaminhamento à assessoria jurídica
+    body: >
+      Encaminhe-se à assessoria jurídica para análise da minuta de edital e de seus anexos,
+      nos termos da legislação aplicável, com retorno a esta unidade.
+  - id: despacho-ajustes-tr
+    name: Despacho — devolução do TR para ajustes
+    body: >
+      Devolvo o termo de referência à equipe de planejamento da contratação para os ajustes
+      apontados na revisão, mantido o prazo da etapa.
+  - id: justificativa-item-nao-aplicavel
+    name: Justificativa — item do ETP não aplicável
+    body: >
+      Item não aplicável a esta contratação porque [descrever o motivo], conforme permite
+      o art. 18, § 2º, da Lei nº 14.133/2021.

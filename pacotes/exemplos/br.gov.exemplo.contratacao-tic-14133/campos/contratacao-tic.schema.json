@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jequitiba://campos/br.gov.exemplo.contratacao-tic-14133/contratacao-tic",
+  "title": "Campos estruturados da contratação de solução de TIC",
+  "description": "Gravados em Case.extension_fields sob o namespace do pacote; cobertos por RLS, auditoria, exportação e eliminação criptográfica como qualquer dado do processo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["objeto_resumido", "categoria_tic", "valor_estimado", "previsto_pca"],
+  "properties": {
+    "objeto_resumido": {
+      "type": "string",
+      "title": "Objeto (resumo)",
+      "minLength": 10,
+      "maxLength": 300
+    },
+    "categoria_tic": {
+      "type": "string",
+      "title": "Categoria da solução de TIC",
+      "enum": [
+        "software_licenca_ou_subscricao",
+        "desenvolvimento_manutencao_sustentacao_software",
+        "infraestrutura_e_atendimento_usuario",
+        "computacao_em_nuvem",
+        "comunicacao_de_dados",
+        "equipamentos",
+        "impressao_e_digitalizacao",
+        "outra"
+      ]
+    },
+    "valor_estimado": {
+      "type": "object",
+      "title": "Valor estimado",
+      "additionalProperties": false,
+      "required": ["centavos"],
+      "properties": {
+        "centavos": { "type": "integer", "minimum": 0, "description": "Valor em centavos de real, para evitar erro de arredondamento" },
+        "sigiloso": { "type": "boolean", "default": false, "description": "Orçamento sigiloso: o valor não aparece em versões públicas" }
+      }
+    },
+    "previsto_pca": {
+      "type": "boolean",
+      "title": "Previsto no plano de contratações anual"
+    },
+    "item_pca": {
+      "type": "string",
+      "title": "Identificação do item no plano de contratações anual"
+    },
+    "modalidade_prevista": {
+      "type": "string",
+      "title": "Modalidade ou forma de contratação prevista",
+      "enum": ["pregao", "concorrencia", "dispensa", "inexigibilidade", "adesao_ata", "outra", "a_definir"]
+    },
+    "equipe_planejamento": {
+      "type": "object",
+      "title": "Equipe de planejamento da contratação",
+      "additionalProperties": false,
+      "properties": {
+        "integrante_requisitante": { "type": "string", "format": "uuid", "description": "Person.id" },
+        "integrante_tecnico": { "type": "string", "format": "uuid", "description": "Person.id" },
+        "integrante_administrativo": { "type": "string", "format": "uuid", "description": "Person.id" }
+      }
+    }
+  },
+  "if": { "properties": { "previsto_pca": { "const": true } } },
+  "then": { "required": ["item_pca"] }
+}

@@ -1,0 +1,43 @@
+id: termo-referencia
+applies_to_template: termo-referencia
+rules:
+  - id: tr-secoes
+    kind: deterministic
+    check: sections_not_empty
+    sections: [objeto, justificativa, especificacao, execucao, gestao, medicao, selecao, obrigacoes, sancoes]
+    severity: error
+    message: "Preencha as seções obrigatórias do termo de referência (ajustáveis ao regulamento interno)."
+  - id: tr-etp-vinculado
+    kind: deterministic
+    check: document_reference_present
+    variable: etp
+    severity: error
+    message: "Vincule os estudos técnicos preliminares."
+  - id: tr-matriz-riscos
+    kind: deterministic
+    check: document_reference_present
+    variable: matriz_riscos
+    severity: warning
+    message: "A matriz de riscos é cláusula necessária do contrato (art. 69, X); vincule-a."
+  - id: tr-sem-valor-sigiloso
+    kind: deterministic
+    check: field_consistency
+    rule: "case.fields.valor_estimado.sigiloso == true implies not text_contains_money(document)"
+    severity: error
+    message: "Valor estimado sigiloso (art. 34): retire valores do termo de referência."
+  - id: tr-pregao-preferencial
+    kind: deterministic
+    check: field_consistency
+    rule: "case.fields.natureza_objeto in ['bem_comum', 'servico_comum'] and case.fields.forma_contratacao == 'licitacao_outro_procedimento' implies section_not_empty(selecao)"
+    severity: warning
+    message: "Para bem ou serviço comum, o pregão é preferencial (art. 32, IV): justifique a escolha de outro procedimento na seção 7."
+  - id: tr-parcelamento
+    kind: ai_review
+    section: especificacao
+    question: "O termo de referência trata do parcelamento do objeto ou remete à justificativa dos estudos preliminares (art. 32, III)?"
+    severity: suggestion
+  - id: tr-integridade
+    kind: ai_review
+    section: integridade
+    question: "Há exigências da política de integridade da empresa aplicáveis a esta contratação (art. 32, V)?"
+    severity: suggestion

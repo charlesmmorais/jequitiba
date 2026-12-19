@@ -1,0 +1,87 @@
+# Manifesto do pacote de conteúdo (formato jequitiba.pacote/v1)
+format: jequitiba.pacote/v1
+id: br.gov.exemplo.contratacao-tic-estatal-13303
+version: 1.0.0
+kind: content
+title: Contratação de soluções de TIC em empresa estatal (Lei nº 13.303/2016)
+summary: >
+  Tipo de processo, roteiro com as fases do art. 51, modelos de DOD, ETP, orçamento estimado
+  sigiloso, matriz de riscos e termo de referência, checklists e campos estruturados para
+  empresas públicas e sociedades de economia mista, ligados ao regulamento interno de
+  licitações e contratos de cada empresa.
+publisher:
+  name: Exemplo — pacote de referência do formato
+  id: br.gov.exemplo
+  contact: pacotes@exemplo.gov.br
+license: CC-BY-4.0
+locale: pt-BR
+legal_basis:
+  - ref: "Lei nº 13.303/2016, art. 32"
+    topic: Diretrizes das licitações (padronização, vantagem competitiva, parcelamento, pregão, integridade)
+  - ref: "Lei nº 13.303/2016, art. 34"
+    topic: Sigilo do valor estimado do contrato e acesso dos órgãos de controle
+  - ref: "Lei nº 13.303/2016, art. 40"
+    topic: Regulamento interno de licitações e contratos
+  - ref: "Lei nº 13.303/2016, art. 42, X, e art. 69, X"
+    topic: Matriz de riscos como cláusula contratual
+  - ref: "Lei nº 13.303/2016, arts. 29 e 30"
+    topic: Dispensa e inexigibilidade
+  - ref: "Lei nº 13.303/2016, art. 51"
+    topic: Sequência das fases da licitação
+legal_review:
+  reviewed_on: "2026-12-19"
+  next_review_by: "2027-06-19"
+  note: >
+    Pacote de referência do formato. O conteúdo do termo de referência e dos estudos preliminares
+    é definido pelo regulamento interno de cada estatal (art. 40); a camada local do órgão deve
+    ajustar seções e obrigatoriedades a esse regulamento antes do uso em produção.
+applies_to:
+  regime: lei-13303
+  audience: [estatais]
+  not_for: [lei-14133]
+install_parameters:
+  - name: regulamento_nome
+    type: text
+    required: true
+    label: Nome do regulamento interno de licitações e contratos
+    example: Regulamento Interno de Licitações e Contratos
+  - name: regulamento_ato
+    type: text
+    required: true
+    label: Ato de aprovação ou identificação do regulamento vigente
+  - name: autoridade_aprovacao
+    type: text
+    required: true
+    label: Cargo que aprova o planejamento da contratação, conforme o regulamento
+  - name: nome_documento_demanda
+    type: text
+    required: false
+    default: Documento de oficialização da demanda
+    label: Nome do documento que inicia a demanda na empresa
+requires:
+  jequitiba_extension_api: ">=1.0 <2.0"
+  packages: []
+  extensions: []
+permissions: []
+contents:
+  process_types:
+    - tipos/contratacao-solucao-tic-estatal.yaml
+  workflows:
+    - roteiros/contratacao-solucao-tic-estatal.yaml
+  templates:
+    - modelos/dod.md
+    - modelos/etp.md
+    - modelos/orcamento-estimado.md
+    - modelos/matriz-riscos.md
+    - modelos/termo-referencia.md
+  checklists:
+    - checklists/orcamento-estimado.yaml
+    - checklists/termo-referencia.yaml
+  fields:
+    - campos/contratacao-tic-estatal.schema.json
+  standard_texts:
+    - textos/textos-padrao.yaml
+changelog:
+  - version: 1.0.0
+    date: "2026-12-19"
+    changes: Primeira versão do pacote de referência para estatais.

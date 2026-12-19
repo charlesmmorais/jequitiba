@@ -1,0 +1,75 @@
+# Roteiro guiado (RF-TRB-07): sugere etapas, documentos esperados e próximo passo.
+# Não bloqueia o trabalho: etapas puladas pedem justificativa registrada.
+id: contratacao-solucao-tic
+process_type: contratacao-solucao-tic
+phases:
+  - id: planejamento
+    name: Planejamento da contratação
+    steps:
+      - id: formalizar-demanda
+        name: Formalizar a demanda
+        expected_documents: [dfd]
+        responsible_hint: unidade requisitante
+        deadline_hint_days: 10
+        next_on_done: instituir-equipe
+      - id: instituir-equipe
+        name: Instituir a equipe de planejamento da contratação
+        expected_fields: [equipe_planejamento]
+        responsible_hint: autoridade competente
+        deadline_hint_days: 5
+        next_on_done: estudo-tecnico
+      - id: estudo-tecnico
+        name: Elaborar o estudo técnico preliminar
+        expected_documents: [etp]
+        checklist: checklists/etp.yaml
+        responsible_hint: equipe de planejamento
+        deadline_hint_days: 30
+        next_on_done: riscos
+      - id: riscos
+        name: Elaborar o mapa de gerenciamento de riscos
+        expected_documents: [mapa-riscos]
+        responsible_hint: equipe de planejamento
+        deadline_hint_days: 10
+        next_on_done: termo-referencia
+      - id: termo-referencia
+        name: Elaborar o termo de referência
+        expected_documents: [termo-referencia]
+        checklist: checklists/termo-referencia.yaml
+        responsible_hint: equipe de planejamento
+        deadline_hint_days: 20
+        next_on_done: aprovacao
+      - id: aprovacao
+        name: Aprovar o planejamento
+        signatures:
+          - document: termo-referencia
+            signer_hint: autoridade competente
+            minimum_level: advanced      # gov.br avançada ou ICP-Brasil
+        next_on_done: analise-juridica
+  - id: selecao
+    name: Seleção do fornecedor
+    steps:
+      - id: analise-juridica
+        name: Análise jurídica
+        handoff_hint: assessoria jurídica
+        deadline_hint_days: 15
+        next_on_done: publicacao
+      - id: publicacao
+        name: Publicar o edital ou o ato de contratação direta
+        emits_event: edital_publicado    # aciona a mudança de nível de acesso prevista no tipo, com confirmação
+        next_on_done: julgamento
+      - id: julgamento
+        name: Julgamento, habilitação e homologação
+        next_on_done: contrato
+  - id: gestao
+    name: Gestão do contrato
+    steps:
+      - id: contrato
+        name: Assinar o contrato
+        signatures:
+          - document: contrato
+            signer_hint: autoridade competente e contratada
+            minimum_level: qualified     # ICP-Brasil
+      - id: fiscalizacao
+        name: Fiscalização e recebimento
+        recurring: true
+skipped_step_requires_justification: true

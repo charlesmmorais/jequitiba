@@ -1,0 +1,24 @@
+id: contratacao-solucao-tic
+name: Contratação de solução de TIC
+description: >
+  Planejamento, seleção do fornecedor e gestão do contrato de solução de tecnologia
+  da informação e comunicação.
+creates: case                    # nasce como processo com NUP (não como demanda leve)
+access_level_default: restricted
+legal_hypothesis_default: >
+  Documento preparatório (Lei nº 12.527/2011, art. 7º, § 3º), até a publicação do edital
+  ou do ato de contratação direta.
+access_level_after:
+  event: edital_publicado         # evento do roteiro
+  level: public                   # o órgão confirma a mudança (nunca automática para ato com efeito jurídico)
+  requires_confirmation: true
+classification:
+  # O pacote não fixa código de classe: cada órgão mapeia para o próprio plano de classificação.
+  suggested_label: Contratação de bens e serviços
+  requires_mapping: true          # a instalação só termina depois que o arquivista mapeia a classe
+fields: campos/contratacao-tic.schema.json
+interested_parties:
+  required: false
+  hint: Fornecedores entram como interessados a partir da seleção.
+owner_rule: requesting_unit_head  # dono inicial: chefe da unidade requisitante (invariante 1)
+workflow: roteiros/contratacao-solucao-tic.yaml

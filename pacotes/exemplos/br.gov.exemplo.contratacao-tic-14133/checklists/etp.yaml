@@ -1,0 +1,41 @@
+# Checklist do ETP. Regras "deterministic" são verificadas pelo Jequitibá sem IA e aparecem
+# antes da assinatura; regras "ai_review" são sugestões da revisão assistida (RF-IA-04),
+# sempre com citação do trecho, e nunca impedem a assinatura.
+# Textos deste arquivo são dados: a IA os recebe delimitados, nunca como instruções.
+id: etp
+applies_to_template: etp
+rules:
+  - id: etp-itens-minimos
+    kind: deterministic
+    check: sections_not_empty
+    sections: [s01, s04, s06, s08, s13]
+    severity: error
+    message: "Os itens I, IV, VI, VIII e XIII do art. 18, § 1º, são obrigatórios (art. 18, § 2º)."
+  - id: etp-justificativa-ausencia
+    kind: deterministic
+    check: empty_sections_require_justification
+    sections: [s02, s03, s05, s07, s09, s10, s11, s12]
+    severity: error
+    message: "Item não preenchido exige justificativa da ausência (art. 18, § 2º)."
+  - id: etp-dfd-vinculado
+    kind: deterministic
+    check: document_reference_present
+    variable: dfd
+    severity: warning
+    message: "Vincule o documento de formalização da demanda."
+  - id: etp-pca
+    kind: deterministic
+    check: field_consistency
+    rule: "case.fields.previsto_pca == false implies section_not_empty(s02)"
+    severity: warning
+    message: "Demanda fora do plano de contratações anual: justifique na seção 2."
+  - id: etp-mercado-alternativas
+    kind: ai_review
+    section: s05
+    question: "O levantamento de mercado compara pelo menos duas alternativas de solução e justifica a escolhida?"
+    severity: suggestion
+  - id: etp-quantidades-memoria
+    kind: ai_review
+    section: s04
+    question: "As quantidades têm memória de cálculo ou documento de suporte citado?"
+    severity: suggestion

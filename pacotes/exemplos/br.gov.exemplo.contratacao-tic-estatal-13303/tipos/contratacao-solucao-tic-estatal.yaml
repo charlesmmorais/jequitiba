@@ -1,0 +1,21 @@
+id: contratacao-solucao-tic-estatal
+name: Contratação de solução de TIC (estatal)
+description: >
+  Planejamento, seleção do fornecedor ou contratação direta e gestão do contrato de solução
+  de TIC em empresa estatal, conforme a Lei nº 13.303/2016 e o regulamento interno da empresa.
+creates: case
+access_level_default: restricted
+legal_hypothesis_default: >
+  Documento preparatório (Lei nº 12.527/2011, art. 7º, § 3º), até a divulgação da licitação
+  ou do ato de contratação direta.
+access_level_after:
+  event: licitacao_divulgada
+  level: public
+  requires_confirmation: true
+  except_documents: [orcamento-estimado]   # o valor estimado segue sigiloso (art. 34), salvo decisão justificada
+classification:
+  suggested_label: Contratação de bens e serviços
+  requires_mapping: true
+fields: campos/contratacao-tic-estatal.schema.json
+owner_rule: requesting_unit_head
+workflow: roteiros/contratacao-solucao-tic-estatal.yaml

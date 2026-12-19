@@ -1,0 +1,37 @@
+id: termo-referencia
+applies_to_template: termo-referencia
+rules:
+  - id: tr-alineas
+    kind: deterministic
+    check: sections_not_empty
+    sections: [a, b, c, d, e, f, g, h, i, j]
+    severity: error
+    message: "O termo de referência deve conter os parâmetros e elementos das alíneas do art. 6º, XXIII."
+  - id: tr-etp-vinculado
+    kind: deterministic
+    check: document_reference_present
+    variable: etp
+    severity: error
+    message: "Vincule o estudo técnico preliminar que fundamenta a contratação."
+  - id: tr-etp-assinado
+    kind: deterministic
+    check: referenced_document_signed
+    variable: etp
+    severity: warning
+    message: "O estudo técnico preliminar vinculado ainda não foi assinado."
+  - id: tr-orcamento-sigiloso
+    kind: deterministic
+    check: field_consistency
+    rule: "case.fields.valor_estimado.sigiloso == true implies not text_contains_money(section(i))"
+    severity: error
+    message: "Orçamento sigiloso: retire valores da seção 9 e junte-os em documento apartado restrito."
+  - id: tr-prazo-vigencia
+    kind: ai_review
+    section: a
+    question: "A definição do objeto informa o prazo do contrato e, se for o caso, a possibilidade de prorrogação?"
+    severity: suggestion
+  - id: tr-medicao-pagamento
+    kind: ai_review
+    section: g
+    question: "Os critérios de medição permitem verificar objetivamente a entrega antes do pagamento?"
+    severity: suggestion

@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jequitiba://esquema/pacote/v1",
+  "title": "Manifesto de pacote do ecossistema Jequitibá (jequitiba.pacote/v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "version",
+    "kind",
+    "title",
+    "summary",
+    "publisher",
+    "license",
+    "locale",
+    "requires",
+    "permissions",
+    "contents"
+  ],
+  "properties": {
+    "format": {
+      "const": "jequitiba.pacote/v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+$",
+      "description": "Domínio reverso do publicador + nome"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+    },
+    "kind": {
+      "enum": [
+        "content",
+        "extension",
+        "ui_panel",
+        "app"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 120
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 600
+    },
+    "publisher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "id",
+        "contact"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "contact": {
+          "type": "string",
+          "format": "email"
+        }
+      }
+    },
+    "license": {
+      "type": "string",
+      "description": "Identificador SPDX"
+    },
+    "locale": {
+      "type": "string"
+    },
+    "legal_basis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "topic"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "legal_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewed_on",
+        "next_review_by"
+      ],
+      "properties": {
+        "reviewed_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "next_review_by": {
+          "type": "string",
+          "format": "date"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "applies_to": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "regime": {
+          "type": "string"
+        },
+        "audience": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "not_for": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jequitiba_extension_api"
+      ],
+      "properties": {
+        "jequitiba_extension_api": {
+          "type": "string"
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "reason"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "pattern": "^(case|document|task|org|events|ui)\\.[a-z_.]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10
+          },
+          "max_access_level": {
+            "enum": [
+              "public",
+              "restricted"
+            ]
+          }
+        }
+      }
+    },
+    "contents": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "process_types": {
+          "$ref": "#/$defs/paths"
+        },
+        "workflows": {
+          "$ref": "#/$defs/paths"
+        },
+        "templates": {
+          "$ref": "#/$defs/paths"
+        },
+        "checklists": {
+          "$ref": "#/$defs/paths"
+        },
+        "fields": {
+          "$ref": "#/$defs/paths"
+        },
+        "standard_texts": {
+          "$ref": "#/$defs/paths"
+        },
+        "classification_plans": {
+          "$ref": "#/$defs/paths"
+        },
+        "wasm_components": {
+          "$ref": "#/$defs/paths"
+        },
+        "ui_panels": {
+          "$ref": "#/$defs/paths"
+        }
+      }
+    },
+    "changelog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "version",
+          "date",
+          "changes"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "changes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "install_parameters": {
+      "type": "array",
+      "description": "Valores que o órgão informa ao instalar (ex.: regulamento interno). Usados nos modelos por source: package.param.<name>",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "required",
+          "label"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "date",
+              "boolean",
+              "org_unit",
+              "person"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "default": {},
+          "label": {
+            "type": "string"
+          },
+          "example": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "content"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "maxItems": 0
+          },
+          "contents": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "wasm_components"
+                  ]
+                },
+                {
+                  "required": [
+                    "ui_panels"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_./-]+\\.(yaml|md|json|wasm)$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

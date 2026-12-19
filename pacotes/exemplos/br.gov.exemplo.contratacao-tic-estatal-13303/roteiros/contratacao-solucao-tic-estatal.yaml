@@ -1,0 +1,91 @@
+# Roteiro guiado. Etapas com "when" só aparecem quando a condição sobre os campos é verdadeira.
+id: contratacao-solucao-tic-estatal
+process_type: contratacao-solucao-tic-estatal
+phases:
+  - id: preparacao
+    name: Preparação (art. 51, I)
+    steps:
+      - id: oficializar-demanda
+        name: Oficializar a demanda
+        expected_documents: [dod]
+        responsible_hint: unidade requisitante
+        deadline_hint_days: 10
+        next_on_done: instituir-equipe
+      - id: instituir-equipe
+        name: Instituir a equipe de planejamento
+        expected_fields: [equipe_planejamento]
+        deadline_hint_days: 5
+        next_on_done: estudo-tecnico
+      - id: estudo-tecnico
+        name: Elaborar os estudos técnicos preliminares
+        expected_documents: [etp]
+        deadline_hint_days: 30
+        next_on_done: orcamento
+      - id: orcamento
+        name: Elaborar o orçamento estimado (sigiloso, art. 34)
+        expected_documents: [orcamento-estimado]
+        checklist: checklists/orcamento-estimado.yaml
+        deadline_hint_days: 15
+        next_on_done: matriz-riscos
+      - id: matriz-riscos
+        name: Elaborar a matriz de riscos (art. 42, X)
+        expected_documents: [matriz-riscos]
+        deadline_hint_days: 10
+        next_on_done: termo-referencia
+      - id: termo-referencia
+        name: Elaborar o termo de referência
+        expected_documents: [termo-referencia]
+        checklist: checklists/termo-referencia.yaml
+        deadline_hint_days: 20
+        next_on_done: aprovacao
+      - id: aprovacao
+        name: Aprovar o planejamento
+        signatures:
+          - document: termo-referencia
+            signer_hint: autoridade definida no regulamento interno
+            minimum_level: advanced
+        next_on_done: analise-juridica
+  - id: selecao
+    name: Licitação ou contratação direta
+    steps:
+      - id: analise-juridica
+        name: Análise jurídica
+        handoff_hint: área jurídica
+        deadline_hint_days: 15
+        next_on_done: divulgacao
+      - id: divulgacao
+        name: Divulgação (art. 51, II)
+        when: "case.fields.forma_contratacao in ['licitacao_pregao', 'licitacao_outro_procedimento']"
+        emits_event: licitacao_divulgada
+        next_on_done: propostas-julgamento
+      - id: propostas-julgamento
+        name: Lances ou propostas, julgamento e verificação de efetividade (art. 51, III a V)
+        when: "case.fields.forma_contratacao in ['licitacao_pregao', 'licitacao_outro_procedimento']"
+        next_on_done: negociacao-habilitacao
+      - id: negociacao-habilitacao
+        name: Negociação e habilitação (art. 51, VI e VII)
+        when: "case.fields.forma_contratacao in ['licitacao_pregao', 'licitacao_outro_procedimento']"
+        next_on_done: recursos-homologacao
+      - id: recursos-homologacao
+        name: Recursos, adjudicação e homologação ou revogação (art. 51, VIII a X)
+        when: "case.fields.forma_contratacao in ['licitacao_pregao', 'licitacao_outro_procedimento']"
+        next_on_done: contrato
+      - id: justificar-contratacao-direta
+        name: Instruir a contratação direta (art. 29 ou art. 30)
+        when: "case.fields.forma_contratacao in ['dispensa_art_29', 'inexigibilidade_art_30']"
+        expected_fields: [fundamento_contratacao_direta]
+        emits_event: licitacao_divulgada
+        next_on_done: contrato
+  - id: gestao
+    name: Gestão do contrato
+    steps:
+      - id: contrato
+        name: Assinar o contrato (cláusulas do art. 69, inclusive matriz de riscos)
+        signatures:
+          - document: contrato
+            signer_hint: representantes da estatal e da contratada
+            minimum_level: qualified
+      - id: fiscalizacao
+        name: Gestão, fiscalização e recebimento conforme o regulamento interno
+        recurring: true
+skipped_step_requires_justification: true
