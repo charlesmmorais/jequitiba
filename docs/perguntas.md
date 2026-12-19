@@ -50,6 +50,16 @@ Detalhe em `docs/propostas/v0.9.4.md` e no ADR 0044.
 | --- | --- | --- | --- |
 | P-26 | Credencial separada para o agente, sem permissão de merge, para que o servidor exija a aprovação de outra conta (risco residual do ADR 0041) | Equipe atual: revisor, agente de código e Claude do chat, com risco de erro e não de abuso. Vale o adendo 2 do ADR 0041: o agente faz merge só fora dos caminhos críticos, e o merge com caminho crítico é do revisor, pelo GitHub. Reavaliar quando houver outros colaboradores | Aberta (para quando houver outros colaboradores) |
 
+## Da proposta v0.9.5 (19/12/2026)
+
+Detalhe em `docs/propostas/v0.9.5.md`.
+
+| ID | Pergunta | Opção conservadora em uso | Estado |
+| --- | --- | --- | --- |
+| P-27 | Em que marco entra o importador genérico (RF-CMP-07)? | M9, junto do migrador do SEI | **Respondida** em 19/12/2026 |
+| P-28 | Formato de entrada do importador genérico | E-ARK SIP em BagIt (canônico) e CSV + arquivos em BagIt (simplificado), ambos com manifesto assinado pelo órgão | **Respondida** em 19/12/2026 |
+| P-29 | Instrumentos arquivísticos de estados e municípios | Estados e municípios importam o próprio plano de classificação e a própria tabela de temporalidade no mesmo formato da planilha do Arquivo Nacional; o assistente não exige instrumento federal | **Respondida** em 19/12/2026 |
+
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.

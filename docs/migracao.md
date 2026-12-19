@@ -1,15 +1,16 @@
 # Apêndice A — Migração do SEI para o Jequitibá
 
-19 de dez. de 2026 · Acompanha a versão 0.9.4 do Documento de Visão e Arquitetura (codinome Jequitibá) · Caminho no repositório: `docs/migracao.md`
+19 de dez. de 2026 · Acompanha a versão 0.9.5 do Documento de Visão e Arquitetura (codinome Jequitibá) · Caminho no repositório: `docs/migracao.md`
 
 ## A.1 Status e escopo
 
-Este apêndice é **normativo** para os requisitos `RF-CMP-01` a `RF-CMP-06`, a jornada J7 e os marcos M9 e M12. Ele substitui a aba "Etapa 2 · Estratégia de migração" do estudo inicial. Em caso de divergência, vale o Documento de Visão e Arquitetura; o agente registra a divergência em `docs/perguntas.md`.
+Este apêndice é **normativo** para os requisitos `RF-CMP-01` a `RF-CMP-07`, a jornada J7 e os marcos M9 e M12. A seção A.11 estende as garantias da migração do SEI à importação de outras origens (`RF-CMP-07`, desde a v0.9.5). Ele substitui a aba "Etapa 2 · Estratégia de migração" do estudo inicial. Em caso de divergência, vale o Documento de Visão e Arquitetura; o agente registra a divergência em `docs/perguntas.md`.
 
 | Escopo | Marco |
 | --- | --- |
 | SEI 4.x e 5.0 com banco MySQL | M9 |
 | SEI 3.x, bases em SQL Server e Oracle | M12 |
+| Outras origens (outro sistema, papel e planilhas) pelo importador genérico (A.11) | M9 |
 | Módulos locais de órgão | Tratados caso a caso pelo inventário (A.7) |
 
 Requisitos deste apêndice usam o prefixo `MIG-` e, como os demais, precisam de teste que cite o código no nome.
@@ -172,3 +173,28 @@ Antes de migrar, o `migrator-agent` entrega um inventário: versão, módulos in
 - Prazo da janela de garantia (padrão proposto: 90 dias).
 - P-06: validação do atestado de migração com AGU e Arquivo Nacional.
 - Acesso documentado ao esquema de dados das versões a migrar (TRF4 e MGI).
+
+## A.11 Importação de outras origens
+
+Normativa para o `RF-CMP-07` (desde a v0.9.5). Atende o órgão que vem de outro sistema que não o SEI, ou de papel e planilhas. O órgão que não tem acervo digital pode começar pela jornada J8 e registrar o acervo físico pelo `RF-ARQ-08`, sem passar por aqui.
+
+**Formatos de entrada** (P-28; V-51 e V-52):
+
+- **Canônico:** pacote E-ARK SIP (perfil METS, metadados PREMIS) embalado em BagIt. É simétrico ao pacote de saída do recolhimento (`RF-ARQ-05`) e da exportação do tenant (`RNF-19`).
+- **Simplificado:** CSV + arquivos, também em BagIt. Um CSV descreve processos, documentos, interessados, níveis de acesso e classes, e cada linha aponta para os arquivos do pacote. O layout é publicado com o importador e validado antes de qualquer gravação.
+
+**O que vale igual ao SEI:**
+
+- A.4: lote conferido contra o manifesto; divergência bloqueia o lote inteiro (MIG-07); importação idempotente por chave natural (MIG-06), com chave de origem própria no lugar do número SEI.
+- A.6: selo na origem, transporte cifrado, conferência no destino, registro imutável e termo de importação assinado com base no relatório de reconciliação. O BagIt protege contra corrupção, não contra ataque (V-51); a autenticidade vem da **assinatura do manifesto pelo órgão** (ICP-Brasil, com carimbo do tempo).
+- Nenhum documento muda de nível de acesso por efeito da importação. Sigilosos vão em lote separado e nunca entram em índices de IA.
+- Classificação: enquanto o arquivista não valida o lote, os documentos ficam na coorte `pending_event`.
+- Documentos físicos entram como registro com localização (`RF-ARQ-08`), sem digitalização obrigatória.
+
+**O que não se aplica:** o mapeamento SEI → Jequitibá (A.5), as rotas e identificadores legados do SEI, a fachada SOAP, o atestado de migração das assinaturas do SEI e o inventário de módulos do SEI. Assinaturas digitais embutidas nos arquivos de origem são preservadas bit a bit e validadas como documento externo (`RF-DOC-10`).
+
+| ID | Requisito | Marco |
+| --- | --- | --- |
+| MIG-16 | O importador genérico aceita E-ARK SIP e CSV + arquivos, ambos em BagIt, e recusa pacote sem manifesto assinado pelo órgão | M9 |
+| MIG-17 | O relatório de reconciliação do importador genérico tem o mesmo formato e o mesmo critério de 100% do migrador do SEI | M9 |
+
