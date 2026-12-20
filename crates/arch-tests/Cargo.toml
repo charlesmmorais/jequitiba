@@ -1,0 +1,10 @@
+[package]
+name = "jequitiba-arch-tests"
+version = "0.0.0"
+description = "Testes de arquitetura do workspace (seção 15; ADRs 0022 e 0044). Só a biblioteca padrão."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
