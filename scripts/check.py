@@ -4,7 +4,7 @@ Uso: python scripts/check.py
 
 Na F01, cobre o que já existe no repositório:
 - configuração do agente (settings.json, .mcp.json, subagentes e skills);
-- validador de pacotes sobre todos os pacotes em pacotes/;
+- validador de pacotes sobre todos os pacotes em pacotes/ e testes do validador;
 - testes dos ganchos do agente (tests/hooks).
 As fatias seguintes acrescentam verificações aqui (Rust, migrações, Cedar, isolamento).
 Código de saída 0 se tudo passou; 1 se alguma verificação falhou.
@@ -66,6 +66,11 @@ def checar_pacotes() -> list[str]:
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             erros.append(f"{manifesto.parent.relative_to(RAIZ).as_posix()}:\n{r.stdout}{r.stderr}".rstrip())
+    # Testes do próprio validador (fase L1 do M0-P; AC01).
+    r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "sdk/esquema/testes"],
+                       cwd=RAIZ, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        erros.append(f"testes do validador falharam:\n{r.stdout}{r.stderr}".rstrip())
     return erros
 
 
