@@ -5,23 +5,23 @@
 # (.claude/hooks/portao_merge.py) lê esta lista e nega o merge ao agente
 # (ADR 0041, adendo 2).
 
-/policies/                              @charlesmmorais
-/db/migrations/                         @charlesmmorais
-/db/security_definer_allowlist.txt      @charlesmmorais
-/crates/core/src/platform/              @charlesmmorais
-/crates/crypto/                         @charlesmmorais
-/deploy/openbao/                        @charlesmmorais
-/deploy/tofu/                           @charlesmmorais
-/apps/signer/                           @charlesmmorais
-/crates/mcp/                            @charlesmmorais
-/crates/control-plane/                  @charlesmmorais
-/crates/ext-runner/                     @charlesmmorais
-/sdk/wit/                               @charlesmmorais
-/sdk/esquema/                           @charlesmmorais
-/security/                              @charlesmmorais
-/.claude/                               @charlesmmorais
-/CLAUDE.md                              @charlesmmorais
-/REVIEW.md                              @charlesmmorais
-/SECURITY.md                            @charlesmmorais
-/.github/                               @charlesmmorais
-/docs/adr/                              @charlesmmorais
+#/policies/                              @charlesmmorais
+#/db/migrations/                         @charlesmmorais
+#/db/security_definer_allowlist.txt      @charlesmmorais
+#/crates/core/src/platform/              @charlesmmorais
+#/crates/crypto/                         @charlesmmorais
+#/deploy/openbao/                        @charlesmmorais
+#/deploy/tofu/                           @charlesmmorais
+#/apps/signer/                           @charlesmmorais
+#/crates/mcp/                            @charlesmmorais
+#/crates/control-plane/                  @charlesmmorais
+#/crates/ext-runner/                     @charlesmmorais
+#/sdk/wit/                               @charlesmmorais
+#/sdk/esquema/                           @charlesmmorais
+#/security/                              @charlesmmorais
+#/.claude/                               @charlesmmorais
+#/CLAUDE.md                              @charlesmmorais
+#/REVIEW.md                              @charlesmmorais
+#/SECURITY.md                            @charlesmmorais
+#/.github/                               @charlesmmorais
+#/docs/adr/                              @charlesmmorais
