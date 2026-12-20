@@ -180,6 +180,82 @@ class TestConfiguracaoDoRepositorio(unittest.TestCase):
             self.assertEqual(_avaliar(cmd)[0], "allow", cmd)
 
 
+def _gh_falso(pr, arquivos, check_runs=(), statuses=(), abertos=None):
+    """Simula `gh api` (REST) para `_consultar_pr`, registrando os caminhos pedidos."""
+    pedidos = []
+
+    def gh(caminho):
+        pedidos.append(caminho)
+        if "/pulls?state=open" in caminho:
+            return abertos if abertos is not None else [pr]
+        if caminho.endswith(f"/pulls/{pr['number']}"):
+            return pr
+        if "/files?" in caminho:
+            pagina = int(caminho.rsplit("page=", 1)[1])
+            return arquivos[(pagina - 1) * 100: pagina * 100]
+        if "/check-runs?" in caminho:
+            return {"check_runs": list(check_runs)}
+        if caminho.endswith("/status"):
+            return {"statuses": list(statuses)}
+        raise AssertionError(caminho)
+
+    return gh, pedidos
+
+
+class TestConsultaRest(unittest.TestCase):
+    """A sessão de nuvem não tem GraphQL: o portão consulta o pull request pela API REST."""
+
+    PR = {"number": 7, "base": {"ref": "main"}, "head": {"sha": SHA}}
+
+    def test_mapeia_para_o_formato_do_gh_pr_view(self):
+        gh, _ = _gh_falso(
+            self.PR, [{"filename": "docs/marcos/M0.md"}],
+            check_runs=[{"name": "ci", "status": "completed", "conclusion": "success"}],
+            statuses=[{"context": "externo", "state": "success"}])
+        pr = pm._consultar_pr("7", "dono/repo", gh=gh)
+        self.assertEqual(pr["baseRefName"], "main")
+        self.assertEqual(pr["files"], [{"path": "docs/marcos/M0.md"}])
+        self.assertEqual(pm._verificacoes_ok(pr["statusCheckRollup"]), (True, ""))
+
+    def test_verificacao_pendente_ou_falhando_nega(self):
+        for run in [{"name": "ci", "status": "in_progress", "conclusion": None},
+                    {"name": "ci", "status": "completed", "conclusion": "failure"}]:
+            gh, _ = _gh_falso(self.PR, [{"filename": "README.md"}], check_runs=[run])
+            consultar = lambda n, r=None, gh=gh: pm._consultar_pr(n, "dono/repo", gh=gh)  # noqa: E731
+            self.assertEqual(_avaliar("gh pr merge 7 --squash", consultar)[0], "deny", run)
+        gh, _ = _gh_falso(self.PR, [{"filename": "README.md"}], statuses=[{"context": "x", "state": "pending"}])
+        consultar = lambda n, r=None: pm._consultar_pr(n, "dono/repo", gh=gh)  # noqa: E731
+        self.assertEqual(_avaliar("gh pr merge 7 --squash", consultar)[0], "deny")
+
+    def test_caminho_critico_na_segunda_pagina_nega(self):
+        arquivos = [{"filename": f"docs/x{i}.md"} for i in range(100)] + [{"filename": "policies/a.cedar"}]
+        gh, pedidos = _gh_falso(self.PR, arquivos)
+        consultar = lambda n, r=None: pm._consultar_pr(n, "dono/repo", gh=gh)  # noqa: E731
+        self.assertEqual(_avaliar("gh pr merge 7 --squash", consultar)[0], "deny")
+        self.assertTrue(any("page=2" in p for p in pedidos))
+
+    def test_sem_numero_usa_o_pr_aberto_do_ramo(self):
+        gh, pedidos = _gh_falso(self.PR, [])
+        pr = pm._consultar_pr(None, "dono/repo", gh=gh, ramo=lambda: "m0/02-x")
+        self.assertEqual(pr["number"], 7)
+        self.assertIn("repos/dono/repo/pulls?state=open&head=dono:m0/02-x", pedidos)
+        gh, _ = _gh_falso(self.PR, [], abertos=[])
+        with self.assertRaises(RuntimeError):
+            pm._consultar_pr(None, "dono/repo", gh=gh, ramo=lambda: "m0/02-x")
+
+    def test_entrada_invalida_falha_fechado(self):
+        gh, _ = _gh_falso(self.PR, [])
+        for numero, repo in [("7;rm", "dono/repo"), ("7", "dono/repo/../x"), ("abc", "dono/repo")]:
+            with self.assertRaises(RuntimeError):
+                pm._consultar_pr(numero, repo, gh=gh)
+
+    def test_erro_da_api_nega_o_merge(self):
+        def gh(caminho):
+            raise RuntimeError("HTTP 403")
+        consultar = lambda n, r=None: pm._consultar_pr(n, "dono/repo", gh=gh)  # noqa: E731
+        self.assertEqual(_avaliar("gh pr merge 7 --squash", consultar)[0], "deny")
+
+
 class TestSaidaDoGancho(unittest.TestCase):
     def _rodar(self, script, evento):
         return subprocess.run([sys.executable, str(GANCHOS / script)], input=json.dumps(evento),
