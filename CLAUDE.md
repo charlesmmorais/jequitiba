@@ -17,7 +17,8 @@ Leia a seção 1 do documento antes de qualquer tarefa. Onde algo divergir, vale
 
 ## Git e merge (ADR 0041)
 - Nunca commit nem push na `main`; nunca push forçado. Um pull request por fatia vertical, citando os RFs.
-- Merge só por `gh pr merge --squash` (na sessão de nuvem, sem GraphQL: `gh api -X PUT repos/<dono>/<repo>/pulls/<n>/merge -f merge_method=squash`), com verificações verdes, e só de pull request que não toca caminho do `.github/CODEOWNERS`. Pull request com caminho crítico: abra e avise o revisor; **o merge é dele, pelo GitHub** (ADR 0041, adendo 2). O gancho `.claude/hooks/portao_merge.py` confere.
+- Merge só por `gh pr merge --squash` (na sessão de nuvem, sem GraphQL: `gh api -X PUT repos/<dono>/<repo>/pulls/<n>/merge -f merge_method=squash`), com as quatro verificações obrigatórias presentes e verdes. **Fase de construção, até o M10 (ADR 0041, adendo 3; `.claude/governanca.json`):** o agente também mescla pull request que toca caminho do `.github/CODEOWNERS`, desde que o subagente `revisor-seguranca` (e o `revisor-rls`, se tocar `db/`) tenha revisado o commit atual sem achado bloqueante nem importante e publicado no pull request o marcador `<!-- revisor-…: aprovado <SHA> -->`. Fora dessa fase (adendo 2), o merge de caminho crítico é do revisor, pelo GitHub. O gancho `.claude/hooks/portao_merge.py` confere.
+- Ao fim de cada dia de trabalho com merge, escreva `docs/relatorios/AAAA-MM-DD.md`: PRs mesclados, com os de caminho crítico em destaque (adendo 3).
 - `.claude/` e `CLAUDE.md` só mudam pelas ferramentas de edição, nunca pelo shell.
 - Nunca mude regras ou segurança do repositório (ruleset, Actions, colaboradores) sem pedido explícito do revisor.
 - Mensagens de commit sem a linha "Claude-Session: ...".
