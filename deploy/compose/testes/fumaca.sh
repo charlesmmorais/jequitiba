@@ -96,10 +96,16 @@ for l in sys.stdin:
     if len(c) < 4 or c[3] != "0A":
         continue
     ip, porta = c[1].split(":")
-    # loopback: 127.0.0.0/8 (inclui o DNS embutido do Docker, 127.0.0.11) e ::1
-    if (len(ip) == 8 and ip.endswith("7F")) or ip == "00000000000000000000000001000000":
+    # loopback: 127.0.0.0/8 (inclui o DNS embutido do Docker, 127.0.0.11), ::1 e o
+    # IPv4 mapeado em IPv6 (::ffff:127.x.x.x), como a JVM escuta quando há IPv6.
+    if len(ip) == 8 and ip.endswith("7F"):
+        continue
+    if ip == "00000000000000000000000001000000":
+        continue
+    if len(ip) == 32 and ip.startswith("0000000000000000FFFF0000") and ip.endswith("7F"):
         continue
     portas.add(int(porta, 16))
+    print(f"  escuta: {ip}:{int(porta, 16)}", file=sys.stderr)
 print(" ".join(str(p) for p in sorted(portas)))'
 }
 for alvo in "seaweedfs:8333" "keycloak:8443" "openbao:8200" "postgres:5432" "valkey:6379" \
