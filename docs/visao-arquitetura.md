@@ -676,7 +676,7 @@ Os seis perfis oficiais são:
 
 ## 10. Decisões técnicas (ADRs)
 
-Cada linha é um ADR. Os ADRs 0040 a 0050 já têm arquivo em `docs/adr/`; os ADRs 0001 a 0039 são transcritos como arquivo na fatia F03 do M0, no formato contexto, decisão, consequências, com a linha "Alterado pelo ADR NNNN" quando houver. Mudanças exigem novo ADR.
+Cada linha é um ADR. Todos os ADRs têm arquivo em `docs/adr/`: os ADRs 0001 a 0039 foram transcritos desta tabela na fatia F03 do M0, sem mudar decisões, no formato contexto, decisão, consequências, com a linha "Alterado pelo ADR NNNN" quando houver. Mudanças exigem novo ADR.
 
 | ADR | Decisão | Por quê | Alternativas descartadas |
 | --- | --- | --- | --- |
@@ -1153,7 +1153,7 @@ jequitiba/
     hooks/               # Testes dos ganchos do agente
   e2e/journeys/          # J1a, J1b, J2, J3, J4a, J4b, J5, J6, J7, J8 (Playwright)
   docs/
-    adr/                 # ADRs (0040 em diante já em arquivo; 0001 a 0039 na F03)
+    adr/                 # ADRs (0001 a 0039 transcritos na F03; 0040 em diante escritos como arquivo)
     marcos/              # Plano e relatório de cada marco
     propostas/           # Propostas de revisão deste documento, aprovadas antes de aplicar
     conformidade/        # Apêndice B — conformidade com o e-ARQ Brasil v2 (análise e matriz)
