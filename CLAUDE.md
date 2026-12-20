@@ -6,7 +6,7 @@ Leia a seção 1 do documento antes de qualquer tarefa. Onde algo divergir, vale
 ## Regras invioláveis
 - Isolamento entre órgãos: toda consulta com contexto de tenant (`set_config('app.tenant_id', $1, true)`); RLS com `FORCE` em toda tabela de negócio; usuário da aplicação nunca com `BYPASSRLS` nem dono de tabela.
 - Nenhuma ação A3 (assinar, dar ciência, eliminar, mudar permissão ou sigilo, aprovar proposta) com `acting_via` igual a `ai`, `mcp` ou `extension`.
-- Invariantes da seção 5 (1 a 12) valem sempre; toda mutação grava `AuditEvent` na mesma transação.
+- Invariantes da seção 5 (1 a 16) valem sempre; toda mutação grava `AuditEvent` na mesma transação.
 - Criptografia só pelo crate `crypto`, com algoritmo gravado junto do dado; TLS interno com `X25519MLKEM768` (ADR 0044).
 - Todo RF implementado tem teste com o código do RF no nome.
 - Decisão técnica só muda por ADR em `docs/adr/`.
@@ -35,5 +35,6 @@ Leia a seção 1 do documento antes de qualquer tarefa. Onde algo divergir, vale
 
 ## Onde ficam as coisas
 - `docs/` — visão e arquitetura, apêndices, ADRs, marcos, propostas, perguntas e verificação.
-- `pacotes/exemplos/` e `sdk/esquema/` — formato `jequitiba.pacote/v1` e validador.
+- `pacotes/exemplos/` e `sdk/esquema/` — formato `jequitiba.pacote/v1` (e `v2` a partir do M3, ADR 0048) e validador.
+- `docs/laboratorio/` — laboratório do motor declarativo (não normativo). `docs/revisoes/` — revisões gerais de consistência.
 - `.claude/` — permissões, ganchos, subagentes e skills do agente. `scripts/check.py` — verificação rápida. `tests/hooks/` — testes dos ganchos.

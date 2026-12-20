@@ -1,6 +1,6 @@
 # ADR 0041 · Equipe de duas pessoas e merge pelo agente
 
-- **Status:** aceito pelo revisor humano em 19/12/2026 (merge do pull request #1). **Adendo 1 de 19/12/2026** (revisão da F01): aprovação presa ao commit, marcador postado só pelo revisor, governança do agente protegida e risco residual da conta única. **Adendo 2 de 19/12/2026** (proposto): governança simplificada; o revisor faz o merge de todo pull request com caminho crítico e o marcador deixa de existir. Os dois adendos estão no fim deste arquivo.
+- **Status:** aceito pelo revisor humano em 19/12/2026 (merge do pull request #1). **Adendo 1 de 19/12/2026** (revisão da F01): aprovação presa ao commit, marcador postado só pelo revisor, governança do agente protegida e risco residual da conta única. **Adendo 2 de 19/12/2026** (em vigor desde o merge do pull request #6): governança simplificada; o revisor faz o merge de todo pull request com caminho crítico e o marcador deixa de existir. Os dois adendos estão no fim deste arquivo.
 - **Altera:** ADR 0031 e a seção 15 ("Papéis" e "Caminhos com revisão humana obrigatória"), além do critério C6 do M0.
 - **Relacionados:** ADR 0031 (desenvolvimento por Claude Code com guardrails verificáveis); `docs/marcos/M0.md`; perguntas P-09, P-18 e P-19.
 
@@ -67,7 +67,7 @@ A solução definitiva é uma credencial separada para o agente, **sem permissã
 
 ## Adendo 2 de 19/12/2026 · Governança simplificada
 
-- **Status:** proposto pelo revisor em 19/12/2026. Entra em vigor quando o revisor fizer o merge do pull request que o traz. **Substitui** o adendo 1 nos itens 1 e 2 e ajusta a decisão (itens 3 a 5).
+- **Status:** em vigor desde o merge do pull request #6 (19/12/2026). **Substitui** o adendo 1 nos itens 1 e 2 e ajusta a decisão (itens 3 a 5).
 
 ### Contexto
 
@@ -112,3 +112,7 @@ Até lá, valem a lista atual do `CODEOWNERS`, as regras `ask` e a trava.
 - O revisor faz todo merge de mudança crítica pelo GitHub; o agente faz os demais.
 - Nenhum comentário tem efeito de aprovação; a revisão do revisor é o próprio clique no merge.
 - Fica o risco residual do adendo 1: com a mesma conta, o agente conseguiria mesclar pela interface web ou pela API. A regra é de processo, o portão previne o erro, e a P-26 resolve quando houver mais pessoas.
+
+### Situação dos itens deixados ao revisor (atualizado em 19/12/2026)
+
+A lista reduzida de caminhos críticos, a retirada das regras `ask` e a eventual retirada da trava de gravação pelo shell estão registradas como pendência **P-34**, com o revisor como responsável. Até a decisão, valem a lista longa do `.github/CODEOWNERS` (que a seção 15 do documento de visão reproduz), as regras `ask` e a trava. A trava continua, com o falso positivo do lado seguro aceito como está (achado R-52 da revisão geral de 12/2026; contorno: passar o texto por arquivo).

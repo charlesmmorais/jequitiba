@@ -1,6 +1,6 @@
 # ADR 0040 · Emissão das identidades SPIFFE por perfil de implantação
 
-- **Status:** aceito pelo revisor humano em 19/12/2026, ao aprovar o plano do M0 (pergunta P-10). Entra na `main` pelo pull request da fatia F03, junto com os ADRs 0001–0039.
+- **Status:** aceito pelo revisor humano em 19/12/2026, ao aprovar o plano do M0 (pergunta P-10). Na `main` desde o pull request #1 (19/12/2026).
 - **Relacionados:** ADR 0001 (defesa dupla Envoy ↔ `core` com mTLS SPIFFE), ADR 0013 (perfis de implantação), ADR 0023 (portas e adaptadores), ADR 0026 (suíte de conformidade, item 2).
 
 ## Contexto

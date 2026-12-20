@@ -1,6 +1,6 @@
 # Apêndice B — Conformidade do Jequitibá com o e-ARQ Brasil v2
 
-Versão 0.2 · 19/12/2026 · Acompanha a versão 0.9.3 do Documento de Visão e Arquitetura
+Versão 0.3 · 19/12/2026 · Acompanha a versão 0.9.7 do Documento de Visão e Arquitetura
 
 **Status: normativo** para a conformidade arquivística desde a v0.9.3 (P-22), subordinado ao Documento de Visão e Arquitetura. Em caso de divergência, vale o documento principal; o agente registra a divergência em `docs/perguntas.md`.
 
@@ -30,9 +30,9 @@ Versão 0.1 (base v0.9.2): análise inicial. Versão 0.2: números de ADR e de p
 | Situação | Obrigatórios | Todos |
 | --- | ---: | ---: |
 | Atendido | 85 | 163 |
-| Previsto, a detalhar | 83 | 120 |
+| Previsto, a detalhar | 122 | 177 |
 | Parcial | 27 | 32 |
-| Lacuna | 39 | 63 |
+| Lacuna | 0 | 6 |
 | Infraestrutura | 5 | 12 |
 | Não se aplica | 0 | 1 |
 | **Total** | **239** | **391** |
@@ -43,10 +43,10 @@ Leitura: a arquitetura cobre bem segurança, criptografia, assinatura, pesquisa,
 
 Os requisitos abaixo foram aprovados e estão nas seções 6 e 7 do documento principal, com o marco detalhado lá. O RF-ARQ-12 começa no M0 (negativas de acesso), por causa do ADR 0043. A segregação de funções virou o RF-ORG-06 (M1).
 
-| ID proposto | Requisito | e-ARQ | Marco |
+| ID | Requisito | e-ARQ | Marco |
 | --- | --- | --- | --- |
 | RF-ARQ-08 | Documentos e processos **não digitais e híbridos**: registro com metadados e localização, mesma classificação e temporalidade dos digitais, híbrido tratado como unidade indivisível, controle de movimentação, pedido e reserva de consulta, exportação de metadados e destinação com confirmação da parte física | 2.1.1, 2.4, 3.2.13, 3.3.8, 3.4, 5.5, 7.10 | M5, com registro básico no M2: o SEI guarda a via física de documentos externos em localizadores (caixas) no módulo Arquivamento, e o migrador (M9) precisa trazê-los |
-| RF-ARQ-09 | **Volume lógico** do processo: transparente quando único; abertura, encerramento automático do anterior, herança de metadados e proibição de reabertura para inclusão | 5.4 | M5 |
+| RF-ARQ-09 | **Volume lógico** do processo: transparente quando único; abertura, encerramento automático do anterior, herança de metadados e proibição de reabertura para inclusão | 5.4 | M2 (entidade) / M5 (regras) |
 | RF-TRB-12 | **Procedimentos de protocolo**: juntada por anexação e por apensação, desapensação, desentranhamento, desmembramento, encerramento arquivístico (distinto de concluir na unidade), desarquivamento; numeração sequencial das peças sem falha e sem renumeração; aviso de documento duplicado pelo hash | 5.2, 5.3 | M2 |
 | RF-TRB-13 | **Índice e PDF do processo**: lista imprimível das peças, lista imprimível do resultado de pesquisa e PDF único do processo completo | 4.3.12, 4.3.13, 4.3.15 | M2 (índice) / M6 |
 | RF-TRB-14 | **Espera por documento** no roteiro: a tarefa fica suspensa aguardando um documento e prossegue sozinha quando ele chega | 6.1.14 | M2 |
@@ -54,7 +54,7 @@ Os requisitos abaixo foram aprovados e estão nas seções 6 e 7 do documento pr
 | RF-DOC-10 | **Verificações na captura**: antivírus; identificação de formato (registro PRONOM) e registro de dependência de software fora da política de formatos; validação de assinatura e de carimbo do tempo de documento externo, com resultado gravado em metadados e aviso quando não for verificável; status de transmissão (minuta, original, cópia) | 2.5.5, 2.6.5, 6.2.1, 7.5.3–7.5.4, 7.6.2–7.6.3, 7.11.1 | M3 / M4 |
 | RF-ARQ-10 | **Preservação digital**: verificação periódica de fixidez de todos os objetos com relatório e histórico; reparo a partir de réplica; eventos e metadados de preservação por componente (modelo PREMIS, como o próprio e-ARQ adota); plano de obsolescência com migração preventiva de formatos | 8.2.2–8.2.7, 8.3.1, 8.3.6, 9.3.5 | M5 |
 | RF-ARQ-11 | **Exportação e eliminação completas**: manter o exportado até a confirmação de importação no destino; relatório de falhas na exportação e na eliminação; subconjunto de metadados mantido após a eliminação, fora da coorte destruída; aviso e suspensão quando houver vínculo com outro processo; bloqueio de eliminação de documento classificado (exige desclassificação antes) | 3.2.7–3.2.10, 3.3.4, 3.3.7, 3.3.10, 7.3.15 | M5 |
-| RF-ARQ-12 | **Trilha de acesso**: registrar acesso, tentativa de acesso e acesso negado a documentos e ao sistema, exportações e restaurações; arquivar periodicamente a trilha como documento arquivístico (lote assinado e classificado); alarmes de capacidade e regras de monitoração | 7.4.1, 7.4.8–7.4.11, 7.4.15 | M2 (registro) / M5 (arquivamento) / M10 (alarmes) |
+| RF-ARQ-12 | **Trilha de acesso**: registrar acesso, tentativa de acesso e acesso negado a documentos e ao sistema, exportações e restaurações; arquivar periodicamente a trilha como documento arquivístico (lote assinado e classificado); alarmes de capacidade e regras de monitoração | 7.4.1, 7.4.8–7.4.11, 7.4.15 | M0 (negativas) / M1 (login) / M2 (leitura) / M5 (arquivamento) / M10 (alarmes) |
 | RF-ARQ-13 | **Correção administrativa excepcional**: procedimento para apagar ou corrigir processo, volume ou documento por administrador, com trilha integral, relatório de anomalias e aviso de vínculos antes de concluir | 7.12.3 | M5 |
 | RNF-27 | **Modo de manutenção**: após falha sem recuperação automática, o sistema entra em modo de manutenção que bloqueia usuários comuns e permite restaurar ao estado seguro; o mesmo modo é acionado por perda de integridade do controle de acesso | 7.11.3, 7.11.5 | M10 |
 
@@ -91,3 +91,4 @@ O e-ARQ define o esquema em sete grupos (Documento, Eventos de gestão, Classe, 
 | --- | --- |
 | 0.1 | Análise inicial sobre a v0.9.2 |
 | 0.2 | Apêndice B normativo (P-22). ADRs renumeradas (0041 → 0042, 0042 → 0043) e pendência P-18 → P-21, porque os números já estavam em uso. Link do PDF trocado pelo do Arquivo Nacional. Correções na matriz aprovadas com a v0.9.3: backup e restauração (7.1.1–7.1.9, 8.2.1, 9.3.2) no M10; 9.3.5 como Lacuna no M5 (RF-ARQ-10); 9.3.1 e 9.3.4 como Infraestrutura; 7.9.3 no M3, 7.9.6 no M5 e 7.9.4 como Previsto, a detalhar no M3 |
+| 0.3 | Revisão geral de 12/2026 (R-23, R-39, R-40, R-41): 57 linhas "Lacuna" reclassificadas como "Previsto, a detalhar", com o requisito ou a decisão na coluna "Onde" (RF-DOC-09, RF-DOC-10, RF-ARQ-08 a 12, RF-TRB-12, RF-TRB-13, P-21); marcos alinhados à seção 6 do documento de visão; motor declarativo citado em 6.1.11 e 6.1.21; Temporal só a partir do M5 em 6.1.10 e 6.1.18; marcos preenchidos em 8.1.2, 8.1.4, 9.1.2 e 12.1.13; "M2+" padronizado; tabela "Resultado" recalculada |

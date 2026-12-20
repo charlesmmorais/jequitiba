@@ -8,72 +8,81 @@ P-01 a P-08 estão descritas na seção 1 de `docs/visao-arquitetura.md`, que é
 
 ## Abertas no planejamento do M0 (19/12/2026)
 
-Detalhe e contexto em `docs/marcos/M0.md`, seção 6.
+Detalhe e contexto em `docs/marcos/M0.md`.
 
-| ID | Pergunta | Opção conservadora em uso | Estado |
-| --- | --- | --- | --- |
-| P-09 | Quem cria a `main`? | O revisor autorizou o agente a configurar o GitHub; o agente fez o commit inicial na `main` (conteúdo original, sem alterações) antes da proteção, em 19/12/2026. Daí em diante, só por pull request | **Respondida** em 19/12/2026 |
-| P-10 | Quem emite os SVIDs SPIFFE nos perfis `compose` e `kind`? | SPIRE só no `k8s-onprem`/`kind`; CA de desenvolvimento com IDs SPIFFE no `compose`; verificador único no `core` (ADR 0040) | **Respondida** em 19/12/2026 |
-| P-11 | Selo PKCS#11 do OpenBao 2.7 virou plugin externo | ADR 0028 mantido; plugin e biblioteca PKCS#11 na imagem; SHA-256 do plugin conferido na esteira (V-27) | **Respondida** em 19/12/2026 |
-| P-12 | O Object Lock do SeaweedFS impede apagar versão travada? | O teste de contrato CT-01 a CT-10 do M0 decide, rodando contra a 4.58; se falhar, nova pergunta + ADR trocando o backend do `compose` | **Respondida** em 19/12/2026 (procedimento) |
-| P-13 | Âncora de auditoria sem carimbo RFC 3161 até o M4 (o `signer` só chega no M4) | Raiz de Merkle em objeto WORM sem carimbo no M0; carimbo no M4 | **Respondida** em 19/12/2026 (proposta aceita) |
-| P-14 | Repositório público ou privado? Qual registro de imagens? | Registro `ghcr.io`. Visibilidade: primeiro privado; depois **público**, por decisão da P-19 | **Respondida** em 19/12/2026 |
-| P-18 | Identidade do agente no GitHub | Sem conta separada: equipe de duas pessoas (revisor + agente), pull requests saem da conta do revisor (ADR 0041) | **Retirada** em 19/12/2026 |
-| P-19 | Como cumprir o C6 com a conta no plano Free? | Repositório **público** desde 19/12/2026, com *ruleset* `proteger-main`. Sem arquivo de licença até a P-07. C6 redefinido pelo ADR 0041 | **Respondida** em 19/12/2026 |
-| P-20 | O agente pode fazer merge? | Sim, conforme o ADR 0041 (verificações verdes; caminhos críticos só com "aprovado" do revisor registrado). **Até o merge do ADR 0041 pelo revisor, o agente não faz merge** | Aguarda aprovação do ADR 0041 |
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-09 | Quem cria a `main`? | O revisor autorizou o agente a configurar o GitHub; o agente fez o commit inicial na `main` (conteúdo original, sem alterações) antes da proteção, em 19/12/2026. Daí em diante, só por pull request | **Respondida** em 19/12/2026 | — | Charles |
+| P-10 | Quem emite os SVIDs SPIFFE nos perfis `compose` e `kind`? | SPIRE só no `k8s-onprem`/`kind`; CA de desenvolvimento com IDs SPIFFE no `compose`; verificador único no `core` (ADR 0040) | **Respondida** em 19/12/2026 | — | Charles |
+| P-11 | Selo PKCS#11 do OpenBao 2.7 virou plugin externo | ADR 0028 mantido; plugin e biblioteca PKCS#11 na imagem; SHA-256 do plugin conferido na esteira (V-27) | **Respondida** em 19/12/2026 | — | Charles |
+| P-12 | O Object Lock do SeaweedFS impede apagar versão travada? | O teste de contrato CT-01 a CT-11 do M0 decide, rodando contra a 4.58; se falhar, nova pergunta + ADR trocando o backend do `compose` | **Respondida** em 19/12/2026 (procedimento) | F08 do M0 | Charles |
+| P-13 | Âncora de auditoria sem carimbo RFC 3161 até o M4 (o `signer` só chega no M4) | Raiz de Merkle em objeto WORM sem carimbo no M0; carimbo no M4 | **Respondida** em 19/12/2026 (proposta aceita) | M4 | Charles |
+| P-14 | Repositório público ou privado? Qual registro de imagens? | Registro `ghcr.io`. Visibilidade: primeiro privado; depois **público**, por decisão da P-19 | **Respondida** em 19/12/2026 | — | Charles |
+| P-15 | Licença do projeto (P-07) e política de licenças de dependências | Sem cabeçalho de licença; aceitas MIT, Apache-2.0, BSD-2/3-Clause, ISC, MPL-2.0, Unicode-3.0 e Zlib; copyleft forte recusado. **Rever no M4:** DSS do `signer` é LGPL-2.1 (V-31); veraPDF é GPLv3+ ou MPLv2+ (V-32) | **Respondida** em 19/12/2026; revisão no M4 | Revisão no M4 | Charles |
+| P-16 | Sistemas operacionais suportados para `make dev` | WSL2 + Docker Desktop no Windows (instalados pelo revisor antes da F02); Linux e macOS; validador de pacotes também em runner Windows | **Respondida** em 19/12/2026 | — | Charles |
+| P-17 | Pilha de observabilidade completa no `make dev`? | OTLP sempre; Prometheus, Loki, Tempo e Grafana só em `make dev-obs`; pilha completa na pipeline | **Respondida** em 19/12/2026 (proposta aceita) | — | Charles |
+| P-18 | Identidade do agente no GitHub | Sem conta separada: equipe de duas pessoas (revisor + agente), pull requests saem da conta do revisor (ADR 0041) | **Retirada** em 19/12/2026 | — | Charles |
+| P-19 | Como cumprir o C6 com a conta no plano Free? | Repositório **público** desde 19/12/2026, com *ruleset* `proteger-main`. Sem arquivo de licença até a P-07. C6 redefinido pelo ADR 0041 | **Respondida** em 19/12/2026 | — | Charles |
+| P-20 | O agente pode fazer merge? | Sim, conforme o adendo 2 do ADR 0041: o agente faz merge só de pull request sem caminho crítico e com verificações verdes; pull request com caminho crítico é mesclado pelo revisor, pelo GitHub | **Respondida** em 19/12/2026 (PR #6) | — | Charles |
 
 ## Da proposta v0.9.3 (19/12/2026)
 
 Detalhe em `docs/propostas/v0.9.3.md`. A análise do e-ARQ chamava a P-21 de "P-18"; foi renumerada porque a P-18 já existia.
 
-| ID | Pergunta | Opção conservadora em uso | Estado |
-| --- | --- | --- | --- |
-| P-21 | Marca d’água digital (e-ARQ 7.7.1, obrigatório): o Jequitibá extrai informação de marca d’água ou registra a dispensa quando o órgão não usa? | Dispensa registrada por órgão como padrão; extrator (nos `doc-workers` ou como extensão `extract-metadata`) só para órgão que declarar uso; nada implementado antes do M5 | **Respondida** em 19/12/2026: opção conservadora aprovada |
-| P-22 | Status da matriz do e-ARQ (`docs/conformidade/`): Apêndice B normativo ou referência controlada? | **Apêndice B normativo** (opção a), aplicado na v0.9.3 | **Respondida** em 19/12/2026 |
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-21 | Marca d’água digital (e-ARQ 7.7.1, obrigatório): o Jequitibá extrai informação de marca d’água ou registra a dispensa quando o órgão não usa? | Dispensa registrada por órgão como padrão; extrator (nos `doc-workers` ou como extensão `extract-metadata`) só para órgão que declarar uso; nada implementado antes do M5 | **Respondida** em 19/12/2026: opção conservadora aprovada | — | Charles |
+| P-22 | Status da matriz do e-ARQ (`docs/conformidade/`): Apêndice B normativo ou referência controlada? | **Apêndice B normativo** (opção a), aplicado na v0.9.3 | **Respondida** em 19/12/2026 | — | Charles |
 
 ## Da proposta v0.9.4 (19/12/2026)
 
 Detalhe em `docs/propostas/v0.9.4.md` e no ADR 0044.
 
-| ID | Pergunta | Opção em uso | Estado |
-| --- | --- | --- | --- |
-| P-23 | Borda pública: aceitar cliente sem troca de chaves híbrida? | Sim no portal do cidadão e no verificador público, com métrica por órgão; não na API de órgãos nem em conexões internas | **Respondida** em 19/12/2026 (opção da proposta confirmada pelo revisor) |
-| P-24 | Hash da trilha: manter SHA-256 ou adotar SHA-384 para registros novos? | Manter SHA-256 com `hash_alg` em cada registro (troca futura sem migração); reavaliar no M12 | **Respondida** em 19/12/2026 (opção da proposta confirmada pelo revisor); reavaliar no M12 |
-| P-25 | Keycloak e TLS híbrido (imagem oficial com JDK 21, V-46) | Opção (c): Envoy no mesmo namespace de rede do Keycloak, TLS híbrido e acesso só por `localhost`; removido quando o Keycloak passar sozinho no item 11, qualquer que seja o JDK; saída Keycloak → PostgreSQL como exceção do item 11 até 31/03/2027 (prazo confirmado pelo revisor em 19/12/2026), porque o `postgres_proxy` é contrib sem cobertura de segurança (ADR 0045, V-48) | **Respondida** em 19/12/2026 |
-| P-15 | Licença do projeto (P-07) e política de licenças de dependências | Sem cabeçalho de licença; aceitas MIT, Apache-2.0, BSD-2/3-Clause, ISC, MPL-2.0, Unicode-3.0 e Zlib; copyleft forte recusado. **Rever no M4:** DSS do `signer` é LGPL-2.1 (V-31); veraPDF é GPLv3+ ou MPLv2+ (V-32) | **Respondida** em 19/12/2026; revisão no M4 |
-| P-16 | Sistemas operacionais suportados para `make dev` | WSL2 + Docker Desktop no Windows (instalados pelo revisor antes da F02); Linux e macOS; validador de pacotes também em runner Windows | **Respondida** em 19/12/2026 |
-| P-17 | Pilha de observabilidade completa no `make dev`? | OTLP sempre; Prometheus, Loki, Tempo e Grafana só em `make dev-obs`; pilha completa na pipeline | **Respondida** em 19/12/2026 (proposta aceita) |
+| ID | Pergunta | Opção em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-23 | Borda pública: aceitar cliente sem troca de chaves híbrida? | Sim no portal do cidadão e no verificador público, com métrica por órgão; não na API de órgãos nem em conexões internas | **Respondida** em 19/12/2026 (opção da proposta confirmada pelo revisor) | — | Charles |
+| P-24 | Hash da trilha: manter SHA-256 ou adotar SHA-384 para registros novos? | Manter SHA-256 com `hash_alg` em cada registro (troca futura sem migração); reavaliar no M12 | **Respondida** em 19/12/2026 (opção da proposta confirmada pelo revisor); reavaliar no M12 | Reavaliar no M12 | Charles |
+| P-25 | Keycloak e TLS híbrido (imagem oficial com JDK 21, V-46) | Opção (c): Envoy no mesmo namespace de rede do Keycloak, TLS híbrido e acesso só por `localhost`; removido quando o Keycloak passar sozinho no item 11, qualquer que seja o JDK; saída Keycloak → PostgreSQL como exceção do item 11 até 31/03/2027 (prazo confirmado pelo revisor em 19/12/2026), porque o `postgres_proxy` é contrib sem cobertura de segurança (ADR 0045, V-48) | **Respondida** em 19/12/2026 | Exceção até 31/03/2027 | Charles |
 
 ## Da revisão da F01 (19/12/2026)
 
-| ID | Pergunta | Opção conservadora em uso | Estado |
-| --- | --- | --- | --- |
-| P-26 | Credencial separada para o agente, sem permissão de merge, para que o servidor exija a aprovação de outra conta (risco residual do ADR 0041) | Equipe atual: revisor, agente de código e Claude do chat, com risco de erro e não de abuso. Vale o adendo 2 do ADR 0041: o agente faz merge só fora dos caminhos críticos, e o merge com caminho crítico é do revisor, pelo GitHub. Reavaliar quando houver outros colaboradores | Aberta (para quando houver outros colaboradores) |
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-26 | Credencial separada para o agente, sem permissão de merge, para que o servidor exija a aprovação de outra conta (risco residual do ADR 0041) | Equipe atual: revisor, agente de código e Claude do chat, com risco de erro e não de abuso. Vale o adendo 2 do ADR 0041: o agente faz merge só fora dos caminhos críticos, e o merge com caminho crítico é do revisor, pelo GitHub. Reavaliar quando houver outros colaboradores | Aberta (para quando houver outros colaboradores) | Quando houver outros colaboradores | Charles |
 
 ## Da proposta v0.9.5 (19/12/2026)
 
 Detalhe em `docs/propostas/v0.9.5.md`.
 
-| ID | Pergunta | Opção conservadora em uso | Estado |
-| --- | --- | --- | --- |
-| P-27 | Em que marco entra o importador genérico (RF-CMP-07)? | M9, junto do migrador do SEI | **Respondida** em 19/12/2026 |
-| P-28 | Formato de entrada do importador genérico | E-ARK SIP em BagIt (canônico) e CSV + arquivos em BagIt (simplificado), ambos com manifesto assinado pelo órgão | **Respondida** em 19/12/2026 |
-| P-29 | Instrumentos arquivísticos de estados e municípios | Estados e municípios importam o próprio plano de classificação e a própria tabela de temporalidade no mesmo formato da planilha do Arquivo Nacional; o assistente não exige instrumento federal | **Respondida** em 19/12/2026 |
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-27 | Em que marco entra o importador genérico (RF-CMP-07)? | M9, junto do migrador do SEI | **Respondida** em 19/12/2026 | — | Charles |
+| P-28 | Formato de entrada do importador genérico | E-ARK SIP em BagIt (canônico) e CSV + arquivos em BagIt (simplificado), ambos com manifesto assinado pelo órgão | **Respondida** em 19/12/2026 | — | Charles |
+| P-29 | Instrumentos arquivísticos de estados e municípios | Estados e municípios importam o próprio plano de classificação e a própria tabela de temporalidade no mesmo formato da planilha do Arquivo Nacional; o assistente não exige instrumento federal | **Respondida** em 19/12/2026 | — | Charles |
 
 ## Da proposta v0.9.6 (19/12/2026)
 
 Detalhe em `docs/propostas/v0.9.6.md`. Na proposta original eram P-27 a P-29; foram renumeradas porque esses números são da v0.9.5.
 
-| ID | Pergunta | Opção conservadora em uso | Estado |
-| --- | --- | --- | --- |
-| P-30 | Quais tipos podem iniciar em modo controlado no piloto? | Somente tipos fictícios vinculados explicitamente no laboratório; os demais seguem guiados | Aberta |
-| P-31 | Qual atribuição institucional pode ativar versões e autorizar migração individual? | Sem concessão implícita ao publicador; fora do laboratório, bloqueado até existir política aprovada | Aberta |
-| P-32 | Como tratar alteração durante uma consulta já distribuída? | Preservar o trabalho anterior, sinalizar revisão superada e exigir reenvio explícito, sem reaproveitar automaticamente o resultado | Aberta |
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-30 | Quais tipos podem iniciar em modo controlado no piloto? | Somente tipos fictícios vinculados explicitamente no laboratório; os demais seguem guiados | Aberta | Antes do M10 | Charles |
+| P-31 | Qual atribuição institucional pode ativar versões e autorizar migração individual? | Sem concessão implícita ao publicador; fora do laboratório, bloqueado até existir política aprovada | Aberta | Antes do plano do M3 | Charles |
+| P-32 | Como tratar alteração durante uma consulta já distribuída? | Preservar o trabalho anterior, sinalizar revisão superada e exigir reenvio explícito, sem reaproveitar automaticamente o resultado | Aberta | Antes do plano do M3 | Charles |
+
+## Da revisão geral de 12/2026 (19/12/2026)
+
+Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
+
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-33 | Permissões de `kubectl` e `bao` no `.claude/settings.json` (achado R-21) | Hoje os dois estão negados sem exceção. Na F12: `kubectl` liberado só no contexto do `kind` local e `bao` só no endereço do cofre de desenvolvimento. A mudança é feita pelo revisor, porque altera permissões do agente | Aberta | Antes da F12 | Charles |
+| P-34 | Itens deixados ao revisor pelo adendo 2 do ADR 0041 (achado R-29): reduzir o `.github/CODEOWNERS` à lista curta, retirar as regras `ask` de `.claude/**` e `CLAUDE.md` e, se quiser, a trava de gravação pelo shell | Mantido o estado atual: lista longa no CODEOWNERS (reproduzida na seção 15), regras `ask` e trava. O falso positivo da trava foi aceito como está (R-52), com o contorno de passar o texto por arquivo | Aberta | Sem prazo; decisão do revisor | Charles |
 
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.
 - S-2: suíte de isolamento do M0 com esquema de teste separado, nunca migrado em produção.
-- S-3: ADRs 0001–0039 transcrevem a seção 10 sem mudar decisões.
+- S-3: ADRs 0001–0039 transcrevem a seção 10 sem mudar decisões; os arquivos dos ADRs alterados por ADRs posteriores (0026, 0031, 0036, 0037) nascem com a linha "Alterado pelo ADR NNNN".
 - S-4: `audit_ledger` particionado por mês de `at`.
-- S-5: pipeline no GitHub Actions.
+- S-5: pipeline no GitHub Actions (V-16); imagens no `ghcr.io` (P-14, respondida).

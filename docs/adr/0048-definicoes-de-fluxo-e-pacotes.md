@@ -1,10 +1,12 @@
 # ADR 0048 · Linguagem fechada e distribuição versionada
 
-**Status: aceito pelo revisor humano** · 19/12/2026 · [Proposta v0.9.5](../propostas/v0.9.6.md)
+- **Status:** aceito pelo revisor humano em 19/12/2026 · [Proposta v0.9.6](../propostas/v0.9.6.md)
+- **Altera:** alcance do ADR 0036 (manifesto v2); complementa o ADR 0037.
+- **Relacionados:** ADRs 0044, 0047, 0049 e 0050; RF-FLX-02, 03, 07 e 09; RF-EXT-01 a 04; V-54.
 
 **Contexto.** O manifesto v1 tem propriedades fechadas e o validador interpreta `contents.workflows` como fases e passos. Um grafo executável precisa de semântica inequívoca.
 
-**Decisão.** Manter v1 e propor `jequitiba.pacote/v2` com `contents.process_definitions`. O campo lista caminhos relativos para arquivos `jequitiba.flow/v0.1`. Cada pacote continua com um único manifesto. Preservar os roteiros v1 em sua categoria. Leitor sem suporte à versão recusa a instalação e informa a versão exigida. Esta decisão altera o alcance do ADR 0036 e complementa o ADR 0037.
+**Decisão.** Manter v1 e adotar `jequitiba.pacote/v2` com `contents.process_definitions`. O campo lista caminhos relativos para arquivos `jequitiba.flow/v0.1`. Cada pacote continua com um único manifesto. Preservar os roteiros v1 em sua categoria. Leitor sem suporte à versão recusa a instalação e informa a versão exigida. Esta decisão altera o alcance do ADR 0036 e complementa o ADR 0037.
 
 O perfil inicial admite estados `task`, `call` e `end`, ações nomeadas, documentos exigidos, motivo (com citação obrigatória de documento quando o evento declara `reason_cites`), prazo, segregação, referências a regras e expressões `all`, `eq` e `gt`. Igualdade exige tipos iguais. Comparação de ordem usa inteiros. Fato ausente, vencido ou incompatível bloqueia o avanço. Nenhum valor informado pelo cliente substitui o fato validado.
 

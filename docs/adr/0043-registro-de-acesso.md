@@ -1,7 +1,7 @@
 # ADR 0043 · Registro de acesso (leituras, tentativas e negativas)
 
 - **Status:** aceito pelo revisor humano em 19/12/2026, com a revisão v0.9.3 do documento de visão (`docs/propostas/v0.9.3.md`). Origem: `docs/conformidade/e-arq-v2.md`, onde aparece como "ADR 0042" (renumerado).
-- **Prazo:** aprovar antes da fatia F09 do M0, porque o sequenciador e a cadeia de hash são construídos ali.
+- **Prazo (cumprido):** aprovado antes da fatia F09 do M0, onde o sequenciador e a cadeia de hash são construídos.
 - **Relacionados:** ADR 0029 (auditoria em duas etapas), ADR 0042 (metadados do e-ARQ); RF-ARQ-12; e-ARQ 7.4.1 (obrigatório).
 
 ## Contexto

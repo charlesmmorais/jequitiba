@@ -1,6 +1,6 @@
 # Apêndice A — Migração do SEI para o Jequitibá
 
-19 de dez. de 2026 · Acompanha a versão 0.9.5 do Documento de Visão e Arquitetura (codinome Jequitibá) · Caminho no repositório: `docs/migracao.md`
+19 de dez. de 2026 · Acompanha a versão 0.9.7 do Documento de Visão e Arquitetura (codinome Jequitibá) · Caminho no repositório: `docs/migracao.md`
 
 ## A.1 Status e escopo
 
@@ -61,7 +61,7 @@ O ritmo é do órgão: um órgão pequeno pode percorrer as fases em semanas; um
 
 ```mermaid
 flowchart LR
-    SEI["SEI do órgão<br/>lido, nunca alterado"] --> AG["migrator-agent<br/>SHA-256 por item + manifesto"]
+    SEI["SEI do órgão<br/>lido, nunca alterado"] --> AG["migrator-agent<br/>hash por item (algoritmo identificado) + manifesto"]
     AG --> PK["Pacote cifrado<br/>chave do órgão"]
     PK --> CF{"Confere com<br/>o manifesto?"}
     CF -->|"sim"| IM["Importa e traduz<br/>mantém NUP e nº SEI"]
@@ -102,14 +102,16 @@ O mesmo fluxo roda na carga inicial, em cada ensaio e no delta do corte.
 
 **Classificação e temporalidade na importação.** Todo `Case` precisa de `ClassificationClass` antes de nova assinatura (invariante 5). O Migrador sugere classe e prazo com IA; enquanto o arquivista não valida o lote, os documentos ficam na **coorte provisória** (`pending_event`) e nada é elegível para eliminação. Validado o lote, as DEKs são recifradas para as coortes anuais ou permanente (seção 11 do documento principal).
 
+**Tratamento conservador dos casos importados.** A importação, do SEI ou de outra origem (A.11), não fabrica atos: não cria decisões, assinaturas, ciências nem transições que não existam na origem. Os casos importados ficam no modo guiado; o modo controlado (ADR 0047) vale só para casos autuados depois da ativação do tipo no órgão e nunca é ativado retroativamente.
+
 ## A.6 Integridade, custódia e reversibilidade
 
 **Cadeia de custódia em seis elos**
 
-1. **Selo na origem:** antes de qualquer cópia, o agente calcula SHA-256 de cada binário, do conteúdo de cada documento interno e dos metadados, andamentos e assinaturas. Tudo vai para um manifesto assinado pelo órgão (ICP-Brasil) com carimbo do tempo.
-2. **Transporte cifrado:** pacote cifrado com chave do órgão (AES-256) sobre TLS 1.3; o Jequitibá só decifra depois de conferir a assinatura do manifesto.
+1. **Selo na origem:** antes de qualquer cópia, o agente calcula o hash, com o algoritmo identificado (hoje SHA-256, ADR 0042), de cada binário, do conteúdo de cada documento interno e dos metadados, andamentos e assinaturas. Tudo vai para um manifesto assinado pelo órgão (ICP-Brasil) com carimbo do tempo.
+2. **Transporte cifrado:** pacote cifrado com chave do órgão (AES-256) sobre TLS 1.3 com troca de chaves híbrida `X25519MLKEM768` (ADR 0044); o Jequitibá só decifra depois de conferir a assinatura do manifesto.
 3. **Conferência no destino:** cada item é recalculado e comparado ao manifesto (MIG-07).
-4. **Assinaturas preservadas como evidência:** no SEI, a assinatura de documento interno é um registro no banco ligado ao conteúdo, não um PDF assinado. O Migrador leva o conteúdo original, o registro de cada assinatura (quem, quando, cargo, tipo) e o código verificador, e gera um **atestado de migração** por documento, com carimbo do tempo emitido pelo serviço `signer`, ligando o registro original ao objeto novo. **Pendência P-06:** validação do atestado com AGU e Arquivo Nacional antes de qualquer corte.
+4. **Assinaturas preservadas como evidência:** no SEI, a assinatura de documento interno é um registro no banco ligado ao conteúdo, não um PDF assinado. O Migrador leva o conteúdo original, o registro de cada assinatura (quem, quando, cargo, tipo) e o código verificador, e gera um **atestado de migração** por documento, com carimbo do tempo emitido pelo serviço `signer` e assinatura híbrida (clássica + ML-DSA-65, ADR 0044), ligando o registro original ao objeto novo. **Pendência P-06:** validação do atestado com AGU e Arquivo Nacional antes de qualquer corte.
 5. **Registro imutável:** manifestos, atestados e relatórios vão para o `audit_ledger` e são ancorados na árvore de Merkle (seção 11).
 6. **Termo de migração:** assinado pelo órgão com base no relatório de reconciliação (MIG-04).
 

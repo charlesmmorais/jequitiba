@@ -1,6 +1,7 @@
 # ADR 0047 · Dois modos de tramitação por tipo
 
-**Status: aceito pelo revisor humano** · 19/12/2026 · [Proposta v0.9.5](../propostas/v0.9.6.md)
+- **Status:** aceito pelo revisor humano em 19/12/2026 · [Proposta v0.9.6](../propostas/v0.9.6.md)
+- **Relacionados:** ADRs 0048 a 0050; RF-TRB-07, RF-TRB-14, RF-FLX-01 a 05; jornada J2 (só no modo guiado).
 
 **Contexto.** Há processos que exigem flexibilidade para desvios e outros que exigem controle de transições. Tornar obrigatório o roteiro atual mudaria o significado dos pacotes já instalados.
 
