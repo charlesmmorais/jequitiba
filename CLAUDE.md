@@ -24,7 +24,7 @@ Leia a seção 1 do documento antes de qualquer tarefa. Onde algo divergir, vale
 
 ## Comandos
 - Verificação rápida (a mesma da pipeline e do gancho de encerramento): `python scripts/check.py`. A partir da F02, também `make check`.
-- Ambiente local: `make dev` (a partir da F04; no Windows, em WSL2 + Docker Desktop).
+- Ambiente local: `make dev` (a partir da F04). Desenvolvimento em sessão de nuvem (Ubuntu 24.04 com Docker; P-16): inicie `dockerd` se `docker info` falhar; limites da máquina e o que fazer se a compilação estourar no risco R12 de `docs/marcos/M0.md`.
 - Validador de pacotes: `python sdk/esquema/validar_pacote.py <pasta-do-pacote> sdk/esquema/pacote.schema.json`.
 
 ## Ganchos e revisão
