@@ -25,13 +25,27 @@ reiniciar
 for _ in $(seq 1 30); do [[ "$(selado)" == "false" ]] && break; sleep 1; done
 afirmar "cofre aberto sozinho pelo HSM depois de reiniciar" false "$(selado)"
 
-# Plugin adulterado: o entrypoint recusa subir com hash divergente.
+# Plugin adulterado (binário diferente no lugar do plugin):
+# (1) o entrypoint recusa subir;
 docker rm -f "$NOME" >/dev/null
-falso="$(mktemp)"; printf '%064d  openbao-plugin-kms-pkcs11\n' 0 > "$falso"; chmod 644 "$falso"
+falso="$(mktemp)"; head -c 4096 /dev/urandom > "$falso"; chmod 755 "$falso"
 set +e
-saida="$(docker run --rm -v "$falso:/openbao/plugins.sha256:ro" "$IMAGEM" version 2>&1)"; codigo=$?
+saida="$(docker run --rm -v "$falso:/openbao/plugins/openbao-plugin-kms-pkcs11:ro" "$IMAGEM" version 2>&1)"; codigo=$?
 set -e
+afirmar "entrypoint recusa plugin com SHA-256 divergente (código de saída)" 1 "$codigo"
+afirmar "entrypoint explica a recusa" sim "$(grep -q 'SHA-256 do plugin' <<<"$saida" && echo sim || echo nao)"
+# (2) mesmo pulando o entrypoint, o próprio OpenBao confere o sha256sum do bloco plugin
+#     e o selo não abre.
+docker run -d --name "$NOME" --network "$REDE" --entrypoint bao \
+  -v "$RAIZ/deploy/openbao/config:/config:ro" -v "$PKI:/pki:ro" \
+  -v "$DADOS:/openbao/data" -v "$TOKENS:/var/lib/softhsm/tokens" \
+  -v "$falso:/openbao/plugins/openbao-plugin-kms-pkcs11:ro" -e BAO_HSM_PIN="$PIN" \
+  "$IMAGEM" server -config=/config/comum.hcl -config=/config/selo-pkcs11.hcl >/dev/null
+sleep 15
+if [[ "$(docker inspect -f '{{.State.Running}}' "$NOME")" == "true" ]] && [[ "$(selado 2>/dev/null || echo erro)" == "false" ]]; then
+  afirmar "OpenBao recusa plugin adulterado mesmo sem o entrypoint" recusado aberto
+fi
+afirmar "OpenBao recusa plugin adulterado mesmo sem o entrypoint" sim \
+  "$(docker logs "$NOME" 2>&1 | grep -qiE 'sha256|checksum|mismatch' && echo sim || echo nao)"
 rm -f "$falso"
-afirmar "entrypoint recusa plugin com SHA-256 divergente" 1 "$codigo"
-grep -q "SHA-256 do plugin" <<<"$saida" && echo "ok: mensagem de recusa do entrypoint"
 echo "PASSOU: unseal PKCS#11"

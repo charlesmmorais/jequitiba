@@ -8,6 +8,8 @@ receivers:
         tls: &tls
           cert_file: /pki/otel-collector.crt
           key_file: /pki/otel-collector.key
+          # mTLS: só clientes com certificado da CA de desenvolvimento.
+          client_ca_file: /pki/ca.crt
           min_version: "1.3"
           curve_preferences: [X25519MLKEM768]
       http:

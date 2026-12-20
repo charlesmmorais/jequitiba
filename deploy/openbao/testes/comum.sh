@@ -39,7 +39,8 @@ subir() {
 }
 
 bao_cli() {
-  docker exec -e BAO_ADDR=https://127.0.0.1:8200 -e BAO_CACERT=/pki/ca.crt "$NOME" bao "$@"
+  docker exec -e BAO_ADDR=https://127.0.0.1:8200 -e BAO_CACERT=/pki/ca.crt \
+    -e BAO_TLS_SERVER_NAME=openbao.jequitiba.internal "$NOME" bao "$@"
 }
 
 esperar_api() {
