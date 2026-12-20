@@ -79,6 +79,13 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 | P-33 | Permissões de `kubectl` e `bao` no `.claude/settings.json` (achado R-21) | Hoje os dois estão negados sem exceção. Na F12: `kubectl` liberado só no contexto do `kind` local e `bao` só no endereço do cofre de desenvolvimento. A mudança é feita pelo revisor, porque altera permissões do agente | Aberta | Antes da F12 | Charles |
 | P-34 | Itens deixados ao revisor pelo adendo 2 do ADR 0041 (achado R-29): reduzir o `.github/CODEOWNERS` à lista curta, retirar as regras `ask` de `.claude/**` e `CLAUDE.md` e, se quiser, a trava de gravação pelo shell | Mantido o estado atual: lista longa no CODEOWNERS (reproduzida na seção 15), regras `ask` e trava. O falso positivo da trava foi aceito como está (R-52), com o contorno de passar o texto por arquivo | Aberta | Sem prazo; decisão do revisor | Charles |
 
+## Das sessões de nuvem (20/12/2026)
+
+| ID | Pergunta | Opção em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-35 | E-mail dos commits nas sessões de nuvem, cuja configuração de git começa vazia | **E-mail pessoal do revisor**, por decisão dele, configurado no script de preparação do ambiente (`git config --global`). **Muda a decisão da F00**, que mantinha o e-mail pessoal fora do histórico público com o endereço `noreply` do GitHub. O revisor foi avisado de que o repositório é público e de que o e-mail aparece no histórico dos commits novos dos ramos (o *squash* na `main` usa a conta do GitHub de quem faz o merge) | **Respondida** em 20/12/2026 | — | Charles |
+| P-36 | Exceção temporária do revisor: o agente pode mesclar todos os pull requests, inclusive os de caminho crítico, com a verificação verde, até o revisor reativar a lista do CODEOWNERS | **Decisão do revisor de 19/12/2026 (noite, horário de Brasília), não aplicada.** A mensagem diz que a lista de caminhos críticos do `.github/CODEOWNERS` foi desativada por pull request já mesclado. Na conferência (`main` em `cde83e7`), o arquivo continua com a lista completa: o último commit que o tocou é o #10, e o merge seguinte é só o #11. O portão de merge do agente (`.claude/hooks/portao_merge.py`) lê essa lista e nega o merge. **Opção conservadora em uso:** vale o adendo 2 do ADR 0041. O agente mescla só pull request sem caminho crítico e com verificação verde; os de caminho crítico ficam abertos para o revisor. Se a exceção for mantida, falta mesclar a mudança do CODEOWNERS. Se ela virar regra, precisa de adendo ao ADR 0041 (regra "decisão técnica só muda por ADR") | **Pendente de conferência** pelo revisor | Até o revisor reativar | Charles |
+
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.
