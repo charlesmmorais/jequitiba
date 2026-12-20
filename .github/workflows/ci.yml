@@ -47,8 +47,9 @@ jobs:
           key: ferramentas-${{ runner.os }}-cargo-deny-0.22.3-cargo-audit-0.23.0
       - name: cargo-deny e cargo-audit (versões de scripts/check.py)
         run: |
-          cargo deny --version 2>/dev/null | grep -qx 'cargo-deny 0.22.3' || cargo install --locked cargo-deny@0.22.3
-          cargo audit --version 2>/dev/null | grep -qx 'cargo-audit 0.23.0' || cargo install --locked cargo-audit@0.23.0
+          # `cargo audit --version` imprime "cargo-audit-audit 0.23.0": confere só a versão.
+          cargo deny --version 2>/dev/null | grep -q ' 0\.22\.3$' || cargo install --locked --force cargo-deny@0.22.3
+          cargo audit --version 2>/dev/null | grep -q ' 0\.23\.0$' || cargo install --locked --force cargo-audit@0.23.0
       - name: make check
         run: make check
 

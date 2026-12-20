@@ -37,10 +37,14 @@ wildcards = "deny"
 allow-wildcard-paths = true
 deny = [
     # ADR 0044 e V-36: o rustls usa só o provedor aws-lc-rs; o `ring` não tem pós-quântico.
-    { crate = "ring", reason = "rustls só com aws-lc-rs (ADR 0044, V-36)" },
-    # Implementações de TLS fora do rustls + aws-lc-rs.
-    { crate = "openssl", reason = "TLS e primitivas só por crates/crypto com aws-lc-rs (ADR 0044)" },
-    { crate = "native-tls", reason = "TLS só por rustls com aws-lc-rs (ADR 0044)" },
+    # `wrappers` vazio: nenhum crate pode trazê-lo, nem indiretamente.
+    { crate = "ring", reason = "rustls só com aws-lc-rs (ADR 0044, V-36)", wrappers = [] },
+    # Implementações de TLS e de primitivas fora do aws-lc-rs.
+    { crate = "openssl", reason = "primitivas só por crates/crypto com aws-lc-rs (ADR 0044)", wrappers = [] },
+    { crate = "openssl-sys", reason = "primitivas só por crates/crypto com aws-lc-rs (ADR 0044)", wrappers = [] },
+    { crate = "boring", reason = "primitivas só por crates/crypto com aws-lc-rs (ADR 0044)", wrappers = [] },
+    { crate = "boring-sys", reason = "primitivas só por crates/crypto com aws-lc-rs (ADR 0044)", wrappers = [] },
+    { crate = "native-tls", reason = "TLS só por rustls com aws-lc-rs (ADR 0044)", wrappers = [] },
 ]
 
 [sources]

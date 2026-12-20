@@ -24,8 +24,11 @@ pub const LAYERS: [&str; 5] = ["domain", "app", "infra", "api", "port"];
 /// Crates externos que a camada `domain` pode usar.
 pub const DOMAIN_ALLOWED_EXTERNAL: [&str; 4] = ["std", "core", "alloc", "thiserror"];
 
-/// Bibliotecas criptográficas que só `crates/crypto` pode usar (ADR 0044).
-pub const CRYPTO_CRATES: [&str; 50] = [
+/// Bibliotecas criptográficas que só `crates/crypto` pode usar (ADR 0044). É uma lista
+/// de proibição, portanto aberta: a lista de permissão de `crates/crypto`
+/// ([`CRYPTO_CRATE_ALLOWED`]) e a revisão de dependências novas (regra 3 da seção 15)
+/// completam a defesa.
+pub const CRYPTO_CRATES: &[&str] = &[
     "ring",
     "aws-lc-rs",
     "aws-lc-sys",
@@ -38,14 +41,18 @@ pub const CRYPTO_CRATES: [&str; 50] = [
     "tokio-rustls",
     "hyper-rustls",
     "native-tls",
+    "webpki",
     "sha1",
     "sha2",
     "sha3",
     "md-5",
     "md5",
+    "md4",
+    "ripemd",
     "blake2",
     "blake3",
     "digest",
+    "crypto-common",
     "hmac",
     "hkdf",
     "pbkdf2",
@@ -55,8 +62,10 @@ pub const CRYPTO_CRATES: [&str; 50] = [
     "aes",
     "aes-gcm",
     "aes-gcm-siv",
+    "aes-siv",
     "aead",
     "cipher",
+    "poly1305",
     "chacha20",
     "chacha20poly1305",
     "ed25519",
@@ -66,20 +75,63 @@ pub const CRYPTO_CRATES: [&str; 50] = [
     "p256",
     "p384",
     "p521",
+    "k256",
     "ecdsa",
+    "elliptic-curve",
+    "crypto-bigint",
     "signature",
     "rsa",
+    "dsa",
     "ml-kem",
     "ml-dsa",
+    "slh-dsa",
+    "pkcs1",
+    "pkcs8",
+    "pkcs12",
+    "x509-cert",
+    "x509-parser",
+    "rcgen",
+    "spki",
+    "der",
+    "sec1",
+    "rand",
+    "rand-core",
+    "rand-chacha",
+    "getrandom",
+    "subtle",
     "sodiumoxide",
     "libsodium-sys",
     "orion",
     "jsonwebtoken",
     "josekit",
+    "biscuit",
+    "pgp",
+    "sequoia-openpgp",
+    "age",
+    "cryptoki",
+    "pkcs11",
 ];
 
 /// Prefixos de nomes de crates criptográficos (famílias inteiras).
-pub const CRYPTO_PREFIXES: [&str; 5] = ["pqcrypto", "rustls-", "openssl-", "aws-lc-", "boring-"];
+pub const CRYPTO_PREFIXES: &[&str] = &[
+    "pqcrypto",
+    "rustls-",
+    "openssl-",
+    "aws-lc-",
+    "boring-",
+    "ring-",
+    "rustcrypto",
+];
+
+/// Dependências diretas que `crates/crypto` pode ter (ADR 0044 e V-36: só aws-lc-rs
+/// como provedor). Acrescentar exige pull request revisado.
+pub const CRYPTO_CRATE_ALLOWED: &[&str] = &[
+    "thiserror",
+    "aws-lc-rs",
+    "rustls",
+    "rustls-pki-types",
+    "zeroize",
+];
 
 /// Diz se o nome de crate (com hífen ou sublinhado) é biblioteca criptográfica.
 #[must_use]
@@ -224,6 +276,38 @@ enum Tok {
     Star,
     Semi,
     Other,
+}
+
+/// Palavras reservadas que podem vir antes de um caminho com `::` na frente.
+fn is_keyword(s: &str) -> bool {
+    matches!(
+        s,
+        "use"
+            | "pub"
+            | "return"
+            | "let"
+            | "mut"
+            | "ref"
+            | "as"
+            | "in"
+            | "if"
+            | "else"
+            | "match"
+            | "move"
+            | "async"
+            | "await"
+            | "dyn"
+            | "impl"
+            | "for"
+            | "while"
+            | "where"
+            | "const"
+            | "static"
+            | "type"
+            | "unsafe"
+            | "break"
+            | "yield"
+    )
 }
 
 fn tokenize(code: &str) -> Vec<Tok> {
@@ -469,13 +553,7 @@ pub fn check_port_docs(rel_to_src: &str, src: &str) -> Vec<String> {
     let module = module_path(rel_to_src);
     let mut errors = Vec::new();
     let code = compact(&strip_comments_and_strings(src));
-    let relaxes = [
-        "allow(missing_docs",
-        "expect(missing_docs",
-        "warn(missing_docs",
-    ]
-    .iter()
-    .any(|p| code.contains(p));
+    let relaxes = relaxes_missing_docs(&code);
     let in_port = module.get(1).map(String::as_str) == Some("port");
     if (in_port || module.is_empty()) && relaxes {
         errors.push(format!("{rel_to_src}: relaxa o lint `missing_docs`"));
@@ -486,6 +564,39 @@ pub fn check_port_docs(rel_to_src: &str, src: &str) -> Vec<String> {
         && !code.contains("#![forbid(missing_docs)]")
     {
         errors.push(format!("{rel_to_src}: falta `#![deny(missing_docs)]`"));
+    }
+    errors
+}
+
+/// Diz se algum `allow`, `expect` ou `warn` cita `missing_docs` ou `warnings`, em
+/// qualquer posição da lista. Recebe código compactado (sem espaços).
+fn relaxes_missing_docs(code: &str) -> bool {
+    ["allow(", "expect(", "warn("].iter().any(|attr| {
+        code.match_indices(attr).any(|(i, _)| {
+            let rest = &code[i + attr.len()..];
+            let list = &rest[..rest.find(')').unwrap_or(rest.len())];
+            list.split(',')
+                .any(|l| l == "missing_docs" || l == "warnings" || l == "rustdoc::all")
+        })
+    })
+}
+
+/// Regra da seção 15: os módulos do `core` são declarados pelo caminho padrão. Não se
+/// aceitam `#[path = …]` nem `include!`, que escapariam das regras acima.
+#[must_use]
+pub fn check_no_module_indirection(rel_to_src: &str, src: &str) -> Vec<String> {
+    let code = compact(&strip_comments_and_strings(src));
+    let mut errors = Vec::new();
+    if code.contains("#[path=") {
+        errors.push(format!(
+            "{rel_to_src}: `#[path = …]` não é aceito no `core`"
+        ));
+    }
+    if code.contains("include!(")
+        || code.contains("include_str!(")
+        || code.contains("include_bytes!(")
+    {
+        errors.push(format!("{rel_to_src}: `include!` não é aceito no `core`"));
     }
     errors
 }
@@ -516,46 +627,112 @@ pub fn check_no_own_proc_macro(file: &str, text: &str) -> Vec<String> {
     }
 }
 
-/// Nomes dos crates de que um `Cargo.toml` depende, em qualquer tabela de
-/// dependências (normal, de desenvolvimento, de build e por alvo), inclusive o nome
-/// original quando há `package = "…"`. Ignora `[workspace.dependencies]`, que só
-/// declara versões.
+/// Renomeações declaradas em `[workspace.dependencies]` do `Cargo.toml` da raiz:
+/// pares (chave, nome real) para as entradas com `package = "…"`.
 #[must_use]
-pub fn cargo_dependencies(toml: &str) -> Vec<String> {
+pub fn workspace_renames(root_toml: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut table = String::new();
+    for raw in root_toml.lines() {
+        let line = strip_toml_comment(raw);
+        if line.starts_with('[') {
+            line.trim_matches(|c| c == '[' || c == ']')
+                .trim()
+                .clone_into(&mut table);
+            continue;
+        }
+        if table == "workspace.dependencies" {
+            if let Some((key, value)) = line.split_once('=') {
+                let key = key.trim();
+                if let Some(name) = key
+                    .strip_suffix(".package")
+                    .map(|k| k.trim().trim_matches('"'))
+                {
+                    if let Some(pkg) = quoted(value) {
+                        out.push((name.to_owned(), pkg));
+                    }
+                } else if let Some(pkg) = package_in_inline_table(value) {
+                    out.push((key.trim_matches('"').to_owned(), pkg));
+                }
+            }
+        } else if let Some(name) = table.strip_prefix("workspace.dependencies.")
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim() == "package"
+            && let Some(pkg) = quoted(value)
+        {
+            out.push((name.trim_matches('"').to_owned(), pkg));
+        }
+    }
+    out
+}
+
+fn strip_toml_comment(raw: &str) -> &str {
+    raw.split('#').next().unwrap_or_default().trim()
+}
+
+fn quoted(value: &str) -> Option<String> {
+    let v = value.trim().strip_prefix('"')?;
+    Some(v[..v.find('"')?].to_owned())
+}
+
+fn package_in_inline_table(value: &str) -> Option<String> {
+    let inner = value.trim().strip_prefix('{')?;
+    inner.split(',').find_map(|part| {
+        let (k, v) = part.split_once('=')?;
+        (k.trim() == "package").then(|| quoted(v)).flatten()
+    })
+}
+
+/// Nomes dos crates de que um `Cargo.toml` depende, em qualquer tabela de
+/// dependências (normal, de desenvolvimento, de build e por alvo). Inclui o nome real
+/// quando há renomeação (`package = "…"` em tabela inline, em `[…dependencies.X]` ou
+/// como `X.package`) e o nome real das entradas `X.workspace = true` renomeadas em
+/// `[workspace.dependencies]` (`renames`, de [`workspace_renames`]). Ignora
+/// `[workspace.dependencies]` do próprio arquivo.
+#[must_use]
+pub fn cargo_dependencies(toml: &str, renames: &[(String, String)]) -> Vec<String> {
     let mut deps = BTreeSet::new();
-    let mut table: Option<String> = None;
+    let mut table = String::new();
+    let add = |deps: &mut BTreeSet<String>, name: &str| {
+        deps.insert(name.to_owned());
+        for (k, real) in renames {
+            if k == name {
+                deps.insert(real.clone());
+            }
+        }
+    };
     for raw in toml.lines() {
-        let line = raw.split('#').next().unwrap_or_default().trim();
+        let line = strip_toml_comment(raw);
         if line.is_empty() {
             continue;
         }
         if line.starts_with('[') {
-            let header = line
-                .trim_matches(|c| c == '[' || c == ']')
+            line.trim_matches(|c| c == '[' || c == ']')
                 .trim()
-                .to_owned();
-            table = Some(header);
-            if let Some(t) = &table
-                && let Some(name) = dependency_table_entry(t)
-            {
-                deps.insert(name);
+                .clone_into(&mut table);
+            if let Some(name) = dependency_table_entry(&table) {
+                add(&mut deps, &name);
             }
             continue;
         }
-        let Some(t) = &table else { continue };
-        let is_dep_table = is_dependency_table(t);
-        let is_single_dep = dependency_table_entry(t).is_some();
-        if is_dep_table && let Some((key, _)) = line.split_once('=') {
-            let name = key
-                .trim()
-                .split('.')
-                .next()
-                .unwrap_or_default()
-                .trim_matches('"');
-            deps.insert(name.to_owned());
-        }
-        if (is_dep_table || is_single_dep)
-            && let Some(pkg) = package_rename(line)
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if is_dependency_table(&table) {
+            let name = key.split('.').next().unwrap_or_default().trim_matches('"');
+            add(&mut deps, name);
+            if key.ends_with(".package")
+                && let Some(pkg) = quoted(value)
+            {
+                deps.insert(pkg);
+            }
+            if let Some(pkg) = package_in_inline_table(value) {
+                deps.insert(pkg);
+            }
+        } else if dependency_table_entry(&table).is_some()
+            && key == "package"
+            && let Some(pkg) = quoted(value)
         {
             deps.insert(pkg);
         }
@@ -580,28 +757,36 @@ fn dependency_table_entry(t: &str) -> Option<String> {
         .then(|| parts[parts.len() - 1].trim_matches('"').to_owned())
 }
 
-fn package_rename(line: &str) -> Option<String> {
-    let brace = line.find('{')?;
-    let idx = brace + line[brace..].find("package")?;
-    let before = line[..idx].trim_end();
-    if !(before.ends_with('{') || before.ends_with(',')) {
-        return None;
-    }
-    let rest = line[idx + "package".len()..]
-        .trim_start()
-        .strip_prefix('=')?
-        .trim_start();
-    let rest = rest.strip_prefix('"')?;
-    Some(rest[..rest.find('"')?].to_owned())
-}
-
 /// Regra do ADR 0044: só `crates/crypto` depende de biblioteca criptográfica.
 #[must_use]
-pub fn check_crypto_dependencies(file: &str, toml: &str) -> Vec<String> {
-    cargo_dependencies(toml)
+pub fn check_crypto_dependencies(
+    file: &str,
+    toml: &str,
+    renames: &[(String, String)],
+) -> Vec<String> {
+    cargo_dependencies(toml, renames)
         .into_iter()
         .filter(|d| is_crypto_crate(d))
         .map(|d| format!("{file}: depende de `{d}`; primitivas criptográficas só por `crates/crypto` (ADR 0044)"))
+        .collect()
+}
+
+/// Regra do ADR 0044 dentro de `crates/crypto`: só as dependências de
+/// [`CRYPTO_CRATE_ALLOWED`].
+#[must_use]
+pub fn check_crypto_crate_allowlist(
+    file: &str,
+    toml: &str,
+    renames: &[(String, String)],
+) -> Vec<String> {
+    cargo_dependencies(toml, renames)
+        .into_iter()
+        .filter(|d| !CRYPTO_CRATE_ALLOWED.contains(&d.replace('_', "-").as_str()))
+        .map(|d| {
+            format!(
+                "{file}: `crates/crypto` depende de `{d}`, fora da lista de permissão (ADR 0044)"
+            )
+        })
         .collect()
 }
 
@@ -614,8 +799,12 @@ pub fn check_crypto_paths(file: &str, src: &str) -> Vec<String> {
     let toks = tokenize(&code);
     for (i, t) in toks.iter().enumerate() {
         if let Tok::Ident(name) = t {
-            let starts_path = toks.get(i + 1) == Some(&Tok::Sep)
-                && !matches!(i.checked_sub(1).and_then(|p| toks.get(p)), Some(Tok::Sep));
+            // `::x::` com `::` na frente também conta: só um identificador antes do `::`
+            // anterior faz de `x` um segmento do meio.
+            let prev_is_segment = i >= 2
+                && toks[i - 1] == Tok::Sep
+                && matches!(&toks[i - 2], Tok::Ident(s) if !is_keyword(s));
+            let starts_path = toks.get(i + 1) == Some(&Tok::Sep) && !prev_is_segment;
             if starts_path && is_crypto_crate(name) {
                 errors.insert(format!("{file}: usa `{name}::`; primitivas criptográficas só por `crates/crypto` (ADR 0044)"));
             }
@@ -752,7 +941,7 @@ openssl-sys = "0.9"
 [workspace.dependencies]
 aws-lc-rs = "1"
 "#;
-        let deps = cargo_dependencies(toml);
+        let deps = cargo_dependencies(toml, &[]);
         for d in ["serde", "tokio", "hash", "sha2", "ring", "openssl-sys"] {
             assert!(deps.contains(&d.to_owned()), "{d} em {deps:?}");
         }
@@ -764,7 +953,8 @@ aws-lc-rs = "1"
         assert_eq!(
             check_crypto_dependencies(
                 "c/Cargo.toml",
-                "[dependencies]\nsha2 = \"0.10\"\nrustls = \"0.23\"\n"
+                "[dependencies]\nsha2 = \"0.10\"\nrustls = \"0.23\"\n",
+                &[]
             )
             .len(),
             2
@@ -772,6 +962,7 @@ aws-lc-rs = "1"
         assert_no_errors(&check_crypto_dependencies(
             "c/Cargo.toml",
             "[dependencies]\njequitiba-crypto.workspace = true\n",
+            &[],
         ));
         assert_eq!(
             check_crypto_paths("c/src/lib.rs", "fn f() { let d = sha2::Sha256::new(); }").len(),
@@ -785,7 +976,102 @@ aws-lc-rs = "1"
             "c/src/lib.rs",
             "// ring::x\nuse jequitiba_crypto::Algorithm;",
         ));
+        assert_eq!(
+            check_crypto_paths(
+                "c/src/lib.rs",
+                "use ::ring::digest; fn f() { ::sha2::x(); }"
+            )
+            .len(),
+            2
+        );
+        assert_no_errors(&check_crypto_paths(
+            "c/src/lib.rs",
+            "fn f() { a::rand::x(); }",
+        ));
         assert!(is_crypto_crate("pqcrypto-mlkem"));
+        assert!(is_crypto_crate("rand_core"));
         assert!(!is_crypto_crate("serde"));
+    }
+
+    #[test]
+    fn adr_0044_renomear_dependencia_nao_escapa() {
+        let casos = [
+            "[dependencies.h]\npackage = \"sha2\"\nversion = \"0.10\"\n",
+            "[dependencies]\nh.package = \"sha2\"\nh.version = \"0.10\"\n",
+            "[dependencies]\nh = { version = \"0.10\", package = \"sha2\" }\n",
+        ];
+        for toml in casos {
+            assert_eq!(
+                check_crypto_dependencies("c/Cargo.toml", toml, &[]).len(),
+                1,
+                "{toml}"
+            );
+        }
+        let raiz = "[workspace.dependencies]\nh = { package = \"sha2\", version = \"0.10\" }\n[workspace.dependencies.k]\npackage = \"ring\"\n";
+        let renames = workspace_renames(raiz);
+        assert_eq!(renames.len(), 2);
+        let membro = "[dependencies]\nh.workspace = true\nk = { workspace = true }\n";
+        assert_eq!(
+            check_crypto_dependencies("c/Cargo.toml", membro, &renames).len(),
+            2
+        );
+        assert_no_errors(&check_crypto_dependencies(
+            "c/Cargo.toml",
+            "[dependencies]\nmy-package = \"1\"\n",
+            &renames,
+        ));
+    }
+
+    #[test]
+    fn adr_0044_crates_crypto_so_com_dependencias_permitidas() {
+        assert_no_errors(&check_crypto_crate_allowlist(
+            "crates/crypto/Cargo.toml",
+            "[dependencies]\nthiserror.workspace = true\naws-lc-rs = \"1\"\n",
+            &[],
+        ));
+        assert_eq!(
+            check_crypto_crate_allowlist(
+                "crates/crypto/Cargo.toml",
+                "[dependencies]\nsha2 = \"0.10\"\nboring = \"4\"\n",
+                &[]
+            )
+            .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn adr_0022_port_nao_relaxa_missing_docs_em_lista() {
+        for src in [
+            "#![allow(unused, missing_docs)]",
+            "#![allow(warnings)]",
+            "#[expect(dead_code,missing_docs)] fn f(){}",
+        ] {
+            assert_eq!(check_port_docs("org/port/x.rs", src).len(), 1, "{src}");
+        }
+        assert_no_errors(&check_port_docs(
+            "org/port/x.rs",
+            "#[allow(dead_code)] fn f() {}",
+        ));
+    }
+
+    #[test]
+    fn secao_15_core_sem_path_nem_include() {
+        assert_eq!(
+            check_no_module_indirection(
+                "work/app/mod.rs",
+                "#[path = \"../../org/domain/mod.rs\"] mod x;"
+            )
+            .len(),
+            1
+        );
+        assert_eq!(
+            check_no_module_indirection("work/app/mod.rs", "include!(\"x.rs\");").len(),
+            1
+        );
+        assert_no_errors(&check_no_module_indirection(
+            "work/app/mod.rs",
+            "// include!(\"x\")\nmod y;",
+        ));
     }
 }

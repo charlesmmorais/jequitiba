@@ -113,7 +113,7 @@ def _versao_cargo_sub(nome: str) -> str | None:
 
 def checar_rust() -> list[str]:
     if not (RAIZ / "Cargo.toml").exists():
-        return []
+        return ["Cargo.toml ausente na raiz: o workspace Rust existe desde a F02"]
     if shutil.which("cargo") is None:
         return ["cargo ausente: instale o rustup (o rust-toolchain.toml fixa a versão)"]
     erros = []
@@ -140,13 +140,17 @@ def checar_rust() -> list[str]:
 def checar_web() -> list[str]:
     web = RAIZ / "apps" / "web"
     if not (web / "package.json").exists():
-        return []
+        return ["apps/web/package.json ausente: o app web existe desde a F02"]
     npm = shutil.which("npm")
     if npm is None:
         return ["npm ausente: instale o Node.js 22.13 ou mais novo"]
     erros = []
-    if not (web / "node_modules").exists():
-        erros += _rodar([npm, "ci", "--no-audit", "--no-fund"], web, "npm ci")
+    # Reinstala quando o lockfile muda. `--ignore-scripts`: nenhum script de instalação
+    # de dependência roda na sessão nem na CI.
+    marca = web / "node_modules" / ".package-lock.json"
+    lock = web / "package-lock.json"
+    if not marca.exists() or marca.stat().st_mtime < lock.stat().st_mtime:
+        erros += _rodar([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], web, "npm ci")
         if erros:
             return erros
     for script in ("typecheck", "lint", "build"):

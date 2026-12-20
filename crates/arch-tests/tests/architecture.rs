@@ -5,8 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use jequitiba_arch_tests::{
-    CONTEXTS, LAYERS, check_context_boundaries, check_crypto_dependencies, check_crypto_paths,
-    check_domain_purity, check_no_own_proc_macro, check_port_docs,
+    CONTEXTS, LAYERS, check_context_boundaries, check_crypto_crate_allowlist,
+    check_crypto_dependencies, check_crypto_paths, check_domain_purity,
+    check_no_module_indirection, check_no_own_proc_macro, check_port_docs, workspace_renames,
 };
 
 fn repo_root() -> PathBuf {
@@ -90,6 +91,7 @@ fn secao_15_imports_entre_contextos_e_pureza_da_domain() {
         errors.extend(check_context_boundaries(&r, &text));
         errors.extend(check_domain_purity(&r, &text));
         errors.extend(check_port_docs(&r, &text));
+        errors.extend(check_no_module_indirection(&r, &text));
     }
     assert_clean(&errors);
 }
@@ -125,11 +127,20 @@ fn adr_0044_primitivas_criptograficas_so_em_crates_crypto() {
         dirs.iter().any(|d| d.ends_with("crypto")),
         "crates/crypto ausente"
     );
+    let renames =
+        workspace_renames(&fs::read_to_string(root.join("Cargo.toml")).expect("Cargo.toml"));
+    let crypto_toml = root.join("crates/crypto/Cargo.toml");
+    errors.extend(check_crypto_crate_allowlist(
+        &rel(&crypto_toml, &root),
+        &fs::read_to_string(&crypto_toml).expect("Cargo.toml"),
+        &renames,
+    ));
     for dir in dirs.iter().filter(|d| !d.ends_with("crypto")) {
         let toml = dir.join("Cargo.toml");
         errors.extend(check_crypto_dependencies(
             &rel(&toml, &root),
             &fs::read_to_string(&toml).expect("Cargo.toml"),
+            &renames,
         ));
         let mut srcs = Vec::new();
         files(dir, "rs", &mut srcs);
