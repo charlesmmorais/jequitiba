@@ -1,0 +1,51 @@
+# Envoy ao lado do Keycloak (ADR 0045): termina o TLS 1.3 híbrido e fala com o
+# Keycloak só por localhost. Mesmo namespace de rede do Keycloak.
+static_resources:
+  listeners:
+    - name: keycloak_tls
+      address: { socket_address: { address: 0.0.0.0, port_value: 8443 } }
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              # mTLS SPIFFE (ADRs 0040 e 0045). Só a borda (envoy) fala com o Keycloak.
+              require_client_certificate: true
+              common_tls_context:
+                validation_context:
+                  trusted_ca: { filename: /pki/ca.crt }
+                  match_typed_subject_alt_names:
+                    - san_type: URI
+                      matcher: { exact: "spiffe://jequitiba.local/envoy" }
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  ecdh_curves: ["X25519MLKEM768"]
+                tls_certificates:
+                  - certificate_chain: { filename: /pki/keycloak.crt }
+                    private_key: { filename: /pki/keycloak.key }
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: keycloak
+                use_remote_address: false
+                xff_num_trusted_hops: 0
+                route_config:
+                  virtual_hosts:
+                    - name: keycloak
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: keycloak_local }
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: keycloak_local
+      type: STATIC
+      load_assignment:
+        cluster_name: keycloak_local
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: 127.0.0.1, port_value: 8080 } } }

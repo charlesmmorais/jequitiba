@@ -2,3 +2,6 @@
 node_modules/
 /apps/web/dist/
 __pycache__/
+/deploy/compose/.pki/
+/deploy/compose/.pki-ca/
+/deploy/compose/.dev/

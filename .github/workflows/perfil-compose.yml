@@ -1,0 +1,40 @@
+# Perfil compose (critério C1 do M0): sobe o make dev e roda os testes de fumaça
+# (item 11 da suíte de conformidade desde a F04, CT-10, token com tenant_id) e os dois
+# testes de unseal do cofre. Em PR que toca deploy/ e todas as noites (matriz noturna).
+name: perfil-compose
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "Makefile"
+      - ".github/workflows/perfil-compose.yml"
+  schedule:
+    - cron: "17 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perfil-compose-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: perfil compose (make dev + make dev-teste)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: make dev
+        run: make dev
+      - name: make dev-teste
+        run: make dev-teste
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose -f deploy/compose/compose.yaml logs --no-color --tail 200
+      - name: Limpeza
+        if: always()
+        run: make dev-limpar

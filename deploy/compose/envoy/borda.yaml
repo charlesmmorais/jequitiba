@@ -1,0 +1,66 @@
+# Envoy de borda do make dev (F04 do M0; ADR 0001). TLS 1.3 só com troca híbrida
+# (ADR 0044). Na F04 encaminha /realms ao Keycloak; as rotas do core chegam na F06.
+static_resources:
+  listeners:
+    - name: borda
+      address: { socket_address: { address: 0.0.0.0, port_value: 8443 } }
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  ecdh_curves: ["X25519MLKEM768"]
+                tls_certificates:
+                  - certificate_chain: { filename: /pki/envoy.crt }
+                    private_key: { filename: /pki/envoy.key }
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: borda
+                # Cabeçalhos de encaminhamento vindos do cliente não são confiáveis: a
+                # borda grava o próprio XFF e descarta X-Forwarded-Host.
+                use_remote_address: true
+                xff_num_trusted_hops: 0
+                route_config:
+                  virtual_hosts:
+                    - name: jequitiba
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/realms/" }
+                          route: { cluster: keycloak }
+                      request_headers_to_remove: ["x-forwarded-host", "x-forwarded-port", "forwarded"]
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: keycloak
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: keycloak
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: keycloak.jequitiba.internal, port_value: 8443 } } }
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: keycloak.jequitiba.internal
+          common_tls_context:
+            tls_params:
+              # No upstream, o máximo padrão do Envoy é TLS 1.2: explícito aqui.
+              tls_minimum_protocol_version: TLSv1_3
+              tls_maximum_protocol_version: TLSv1_3
+              ecdh_curves: ["X25519MLKEM768"]
+            tls_certificates:
+              - certificate_chain: { filename: /pki/envoy.crt }
+                private_key: { filename: /pki/envoy.key }
+            validation_context:
+              trusted_ca: { filename: /pki/ca.crt }
+              match_typed_subject_alt_names:
+                - san_type: URI
+                  matcher: { exact: "spiffe://jequitiba.local/keycloak" }

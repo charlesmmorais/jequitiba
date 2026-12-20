@@ -1,0 +1,241 @@
+# Perfil compose do make dev (F04 do M0; documento de visão, seções 9 e 15).
+# Só a borda publica porta no host (127.0.0.1:8443). Toda porta interna usa TLS 1.3
+# com troca de chaves X25519MLKEM768, sem fallback clássico (ADR 0044), salvo a
+# exceção registrada Keycloak → PostgreSQL até 31/03/2027 (ADR 0045, V-48).
+# Credenciais e dados: sintéticos, só para desenvolvimento local.
+name: jequitiba
+
+networks:
+  jequitiba:
+    name: jequitiba
+
+volumes:
+  postgres-dados:
+  seaweedfs-dados:
+  openbao-dados:
+  openbao-tokens:
+
+services:
+  postgres:
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    entrypoint: ["/iniciar.sh"]
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/var/lib/postgresql/tls/server.crt
+      - -c
+      - ssl_key_file=/var/lib/postgresql/tls/server.key
+      - -c
+      - ssl_ca_file=/var/lib/postgresql/tls/ca.crt
+      - -c
+      - ssl_min_protocol_version=TLSv1.3
+      # V-38: padrão do 18 é só clássico. Híbrido primeiro; clássico mantido só pela
+      # exceção Keycloak → PostgreSQL (JDK 21, V-46) até 31/03/2027.
+      - -c
+      - ssl_groups=X25519MLKEM768:X25519:prime256v1
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    environment:
+      POSTGRES_PASSWORD: postgres-dev-somente-local
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/postgres.crt:/pki/postgres.crt:ro
+      - ./.pki/postgres.key:/pki/postgres.key:ro
+      - ./postgres/iniciar.sh:/iniciar.sh:ro
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./postgres/01-bancos.sql:/docker-entrypoint-initdb.d/01-bancos.sql:ro
+      - postgres-dados:/var/lib/postgresql
+    networks:
+      jequitiba: { aliases: [postgres.jequitiba.internal] }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 3s
+      retries: 40
+    mem_limit: 768m
+
+  valkey:
+    image: valkey/valkey:9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    command:
+      - valkey-server
+      - --port
+      - "0"
+      - --tls-port
+      - "6379"
+      - --tls-cert-file
+      - /pki/valkey.crt
+      - --tls-key-file
+      - /pki/valkey.key
+      - --tls-ca-cert-file
+      - /pki/ca.crt
+      - --tls-protocols
+      - TLSv1.3
+      - --tls-groups
+      - X25519MLKEM768
+      - --tls-auth-clients
+      - "yes"
+      # ADR 0017: Valkey estritamente efêmero.
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 256mb
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/valkey.crt:/pki/valkey.crt:ro
+      - ./.pki/valkey.key:/pki/valkey.key:ro
+    networks:
+      jequitiba: { aliases: [valkey.jequitiba.internal] }
+    mem_limit: 320m
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    # master, volume e filer só em 127.0.0.1: o filer não aplica Object Lock (D-2) e
+    # fica inalcançável pelos outros contêineres (CT-10).
+    command: ["server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=127.0.0.1", "-filer", "-filer.port=8888", "-master.port=9333", "-volume.port=8080"]
+    volumes:
+      - seaweedfs-dados:/data
+    networks:
+      jequitiba: { aliases: [seaweedfs.jequitiba.internal] }
+    mem_limit: 512m
+
+  seaweedfs-s3:
+    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    network_mode: service:seaweedfs
+    command: ["s3", "-filer=127.0.0.1:8888", "-ip.bind=127.0.0.1", "-port=8334", "-config=/config/s3.json"]
+    volumes:
+      - ./seaweedfs/s3.json:/config/s3.json:ro
+    # restart: true recria o sidecar quando o contêiner dono do namespace de rede é recriado.
+    depends_on:
+      seaweedfs: { condition: service_started, restart: true }
+    restart: on-failure
+    mem_limit: 256m
+
+  seaweedfs-tls:
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    network_mode: service:seaweedfs
+    command: ["envoy", "-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/seaweedfs.crt:/pki/seaweedfs.crt:ro
+      - ./.pki/seaweedfs.key:/pki/seaweedfs.key:ro
+      - ./envoy/seaweedfs-sidecar.yaml:/etc/envoy/envoy.yaml:ro
+    depends_on:
+      seaweedfs: { condition: service_started, restart: true }
+    mem_limit: 128m
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    # O pgjdbc exige a chave de cliente com 0600 do próprio usuário: copia para dentro do
+    # contêiner (não depende do dono do arquivo no host).
+    entrypoint: ["bash", "-c", "install -m 600 /pki/keycloak.pk8 /tmp/keycloak.pk8 && exec /opt/keycloak/bin/kc.sh \"$$@\"", "--"]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      # Identidade própria do Keycloak no banco (mitigação do ADR 0045): certificado de cliente.
+      KC_DB_URL: jdbc:postgresql://postgres.jequitiba.internal:5432/keycloak?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/keycloak.crt&sslkey=/tmp/keycloak.pk8
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak-dev-somente-local
+      # ADR 0045: Keycloak só por localhost; o Envoy ao lado faz o TLS híbrido.
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_HOST: 127.0.0.1
+      KC_HTTP_PORT: "8080"
+      KC_HOSTNAME: https://localhost:8443
+      KC_PROXY_HEADERS: xforwarded
+      # Só o Envoy ao lado (localhost) é proxy confiável.
+      KC_PROXY_TRUSTED_ADDRESSES: 127.0.0.1
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin-dev
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-dev-somente-local
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/keycloak.crt:/pki/keycloak.crt:ro
+      - ./.pki/keycloak.key:/pki/keycloak.key:ro
+      - ./.pki/keycloak.pk8:/pki/keycloak.pk8:ro
+      - ./keycloak/realm-jequitiba.json:/opt/keycloak/data/import/realm-jequitiba.json:ro
+    networks:
+      jequitiba: { aliases: [keycloak.jequitiba.internal] }
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      # A imagem não tem curl: HTTP pelo /dev/tcp do bash.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      retries: 60
+    mem_limit: 1g
+
+  keycloak-tls:
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    network_mode: service:keycloak
+    command: ["envoy", "-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/keycloak.crt:/pki/keycloak.crt:ro
+      - ./.pki/keycloak.key:/pki/keycloak.key:ro
+      - ./envoy/keycloak-sidecar.yaml:/etc/envoy/envoy.yaml:ro
+    depends_on:
+      keycloak: { condition: service_started, restart: true }
+    mem_limit: 128m
+
+  openbao-hsm:
+    image: jequitiba/openbao:dev
+    pull_policy: never  # construída pelo `make dev` (deploy/openbao/Dockerfile)
+    user: "0"
+    entrypoint: ["sh", "-c", "/preparar-hsm.sh && chown -R openbao:openbao /var/lib/softhsm/tokens /openbao/data"]
+    environment:
+      SOFTHSM_SO_PIN: so-pin-dev-1234
+      BAO_HSM_PIN: pin-dev-4321
+    volumes:
+      - ./openbao/preparar-hsm.sh:/preparar-hsm.sh:ro
+      - openbao-tokens:/var/lib/softhsm/tokens
+      - openbao-dados:/openbao/data
+    network_mode: none
+
+  openbao:
+    image: jequitiba/openbao:dev
+    pull_policy: never
+    command: ["server", "-config=/config/comum.hcl", "-config=/config/selo-pkcs11.hcl"]
+    environment:
+      BAO_HSM_PIN: pin-dev-4321
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/openbao.crt:/pki/openbao.crt:ro
+      - ./.pki/openbao.key:/pki/openbao.key:ro
+      - ../openbao/config:/config:ro
+      - openbao-tokens:/var/lib/softhsm/tokens
+      - openbao-dados:/openbao/data
+    networks:
+      jequitiba: { aliases: [openbao.jequitiba.internal] }
+    depends_on:
+      openbao-hsm: { condition: service_completed_successfully }
+    mem_limit: 256m
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/otel-collector.crt:/pki/otel-collector.crt:ro
+      - ./.pki/otel-collector.key:/pki/otel-collector.key:ro
+      - ./otel/config.yaml:/etc/otelcol/config.yaml:ro
+    networks:
+      jequitiba: { aliases: [otel-collector.jequitiba.internal] }
+    mem_limit: 256m
+
+  envoy:
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    command: ["envoy", "-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes:
+      - ./.pki/ca.crt:/pki/ca.crt:ro
+      - ./.pki/envoy.crt:/pki/envoy.crt:ro
+      - ./.pki/envoy.key:/pki/envoy.key:ro
+      - ./envoy/borda.yaml:/etc/envoy/envoy.yaml:ro
+    networks:
+      jequitiba: { aliases: [envoy.jequitiba.internal] }
+    ports:
+      - "127.0.0.1:8443:8443"
+    depends_on: [keycloak-tls]
+    mem_limit: 128m
