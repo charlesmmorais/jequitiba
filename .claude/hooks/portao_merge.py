@@ -61,13 +61,66 @@ _OPCOES_COM_VALOR = {"--repo", "-R", "--body", "-b", "--body-file", "-F", "--sub
                      "--match-head-commit", "--author-email", "-A"}
 
 
-def _consultar_pr(numero: str | None, repo: str | None = None) -> dict:
-    cmd = ["gh", "pr", "view"] + ([numero] if numero else []) + (["--repo", repo] if repo else []) + [
-        "--json", "number,baseRefName,files,statusCheckRollup"]
-    codigo, saida = rodar(cmd, cwd=raiz_projeto(), timeout=60)
+GhJson = Callable[[str], object]
+
+
+def _gh_json(caminho: str) -> object:
+    """`gh api <caminho>` (REST) e devolve o JSON. Falha levanta exceção (portão fecha)."""
+    codigo, saida = rodar(["gh", "api", caminho], cwd=raiz_projeto(), timeout=60)
     if codigo != 0:
-        raise RuntimeError(saida.strip() or "falha ao consultar o pull request")
+        raise RuntimeError(saida.strip() or f"falha em gh api {caminho}")
     return json.loads(saida)
+
+
+def _repo_padrao() -> str:
+    codigo, saida = rodar(["git", "remote", "get-url", "origin"], cwd=raiz_projeto(), timeout=30)
+    m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", saida.strip()) if codigo == 0 else None
+    if not m:
+        raise RuntimeError("não foi possível descobrir o repositório (use --repo dono/nome)")
+    return f"{m.group(1)}/{m.group(2)}"
+
+
+def _consultar_pr(numero: str | None, repo: str | None = None, gh: GhJson = _gh_json,
+                  ramo: Callable[[], str] | None = None) -> dict:
+    """Consulta o pull request pela API REST (a sessão de nuvem não tem GraphQL, que o
+    `gh pr view` usa) e devolve o mesmo formato do `gh pr view --json
+    number,baseRefName,files,statusCheckRollup`."""
+    repo = repo or _repo_padrao()
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        raise RuntimeError(f"repositório inválido: {repo!r}")
+    if numero is None:
+        ramo_pr = (ramo or _ramo_atual)()
+        dono = repo.split("/")[0]
+        abertos = gh(f"repos/{repo}/pulls?state=open&head={dono}:{ramo_pr}")
+        if not isinstance(abertos, list) or len(abertos) != 1:
+            raise RuntimeError(f"nenhum pull request aberto (ou mais de um) para o ramo {ramo_pr!r}")
+        numero = str(abertos[0]["number"])
+    numero = numero.rsplit("/", 1)[-1].lstrip("#")
+    if not numero.isdigit():
+        raise RuntimeError(f"número de pull request inválido: {numero!r}")
+    pr = gh(f"repos/{repo}/pulls/{numero}")
+    arquivos: list[dict] = []
+    for pagina in range(1, 31):  # a API lista no máximo 3000 arquivos
+        lote = gh(f"repos/{repo}/pulls/{numero}/files?per_page=100&page={pagina}")
+        arquivos += [{"path": f["filename"]} for f in lote]
+        if len(lote) < 100:
+            break
+    else:
+        raise RuntimeError("pull request com arquivos demais para conferir")
+    sha = pr["head"]["sha"]
+    rollup: list[dict] = []
+    for pagina in range(1, 11):
+        lote = gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100&page={pagina}")["check_runs"]
+        rollup += [{"name": c.get("name"), "status": (c.get("status") or "").upper(),
+                    "conclusion": (c.get("conclusion") or "").upper()} for c in lote]
+        if len(lote) < 100:
+            break
+    else:
+        raise RuntimeError("verificações demais para conferir")
+    for s in gh(f"repos/{repo}/commits/{sha}/status").get("statuses") or []:
+        rollup.append({"context": s.get("context"), "state": (s.get("state") or "").upper()})
+    return {"number": pr["number"], "baseRefName": pr["base"]["ref"], "files": arquivos,
+            "statusCheckRollup": rollup}
 
 
 def _ramo_atual() -> str:
