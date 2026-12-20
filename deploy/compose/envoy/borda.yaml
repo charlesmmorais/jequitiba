@@ -21,6 +21,10 @@ static_resources:
               typed_config:
                 "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
                 stat_prefix: borda
+                # Cabeçalhos de encaminhamento vindos do cliente não são confiáveis: a
+                # borda grava o próprio XFF e descarta X-Forwarded-Host.
+                use_remote_address: true
+                xff_num_trusted_hops: 0
                 route_config:
                   virtual_hosts:
                     - name: jequitiba
@@ -28,6 +32,7 @@ static_resources:
                       routes:
                         - match: { prefix: "/realms/" }
                           route: { cluster: keycloak }
+                      request_headers_to_remove: ["x-forwarded-host", "x-forwarded-port", "forwarded"]
                 http_filters:
                   - name: envoy.filters.http.router
                     typed_config:
@@ -59,5 +64,3 @@ static_resources:
               match_typed_subject_alt_names:
                 - san_type: URI
                   matcher: { exact: "spiffe://jequitiba.local/keycloak" }
-admin:
-  address: { socket_address: { address: 127.0.0.1, port_value: 9901 } }

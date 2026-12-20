@@ -9,7 +9,14 @@ static_resources:
             name: envoy.transport_sockets.tls
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              # mTLS SPIFFE (ADRs 0040 e 0045). Só a borda (envoy) fala com o Keycloak.
+              require_client_certificate: true
               common_tls_context:
+                validation_context:
+                  trusted_ca: { filename: /pki/ca.crt }
+                  match_typed_subject_alt_names:
+                    - san_type: URI
+                      matcher: { exact: "spiffe://jequitiba.local/envoy" }
                 tls_params:
                   tls_minimum_protocol_version: TLSv1_3
                   ecdh_curves: ["X25519MLKEM768"]
@@ -42,5 +49,3 @@ static_resources:
         endpoints:
           - lb_endpoints:
               - endpoint: { address: { socket_address: { address: 127.0.0.1, port_value: 8080 } } }
-admin:
-  address: { socket_address: { address: 127.0.0.1, port_value: 9901 } }
