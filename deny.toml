@@ -25,6 +25,12 @@ allow = [
     "Zlib",
 ]
 confidence-threshold = 0.93
+# Exceções por crate, nunca pela lista geral (P-42): Apache-2.0 WITH LLVM-exception só
+# acrescenta permissões ao Apache-2.0 (sem copyleft). ar_archive_writer é dependência de
+# build do psm, via stacker, dentro do cedar-policy-core (ADR 0006).
+exceptions = [
+    { allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer" },
+]
 unused-allowed-license = "allow"
 
 [licenses.private]
