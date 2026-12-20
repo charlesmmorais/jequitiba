@@ -1,0 +1,20 @@
+# Workspace Rust do Jequitibá (documento de visão, seção 15; F02 do M0).
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/crypto", "crates/arch-tests"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100.1"
+# Sem licença até a P-07; nenhum crate é publicado.
+publish = false
+
+[workspace.dependencies]
+thiserror = "=2.0.21"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+# ADR 0022: clippy::pedantic bloqueando merge (a CI roda com -D warnings).
+[workspace.lints.clippy]
+pedantic = { level = "deny", priority = -1 }

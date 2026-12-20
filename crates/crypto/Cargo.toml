@@ -1,0 +1,13 @@
+[package]
+name = "jequitiba-crypto"
+version = "0.0.0"
+description = "Porta única para primitivas criptográficas, com lista fechada de algoritmos (ADR 0044)."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true
