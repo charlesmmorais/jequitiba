@@ -212,6 +212,34 @@ fn documento() -> Resource {
     }
 }
 
+fn processo() -> Resource {
+    Resource {
+        kind: ResourceKind::Case,
+        id: PROCESSO.parse::<Id128>().expect("id"),
+    }
+}
+
+fn decidir_em(
+    az: &Authorizer,
+    c: &Cenario,
+    pessoa: &str,
+    tenant: &str,
+    via: ActingVia,
+    acao: &str,
+    recurso: Resource,
+) -> Decision {
+    let ents = az
+        .entities_from_json(&entidades(c))
+        .expect("entidades válidas pelo esquema");
+    az.check(
+        &ctx(pessoa, tenant, via),
+        acao,
+        recurso,
+        &ents,
+        &Registro::default(),
+    )
+}
+
 fn decidir(
     az: &Authorizer,
     c: &Cenario,
@@ -314,28 +342,34 @@ fn adr_0032_leitura_entre_orgaos_so_com_grant_vigente() {
 }
 
 #[test]
-fn a3_cada_acao_negada_para_ai_mcp_e_extension() {
+fn a3_cada_acao_negada_fora_dos_canais_humanos() {
     let (az, _dir) = autorizador_com_permite_tudo();
-    for acao in A3 {
-        for via in [ActingVia::Ai, ActingVia::Mcp, ActingVia::Extension] {
-            let d = decidir(&az, &Cenario::default(), ANA, ORGAO_A, via, acao);
-            assert_eq!(
-                d,
-                Decision::Deny {
-                    policies: vec!["a3_bloqueio".into()],
-                    errors: vec![]
-                },
-                "{acao} via {}",
-                via.as_str()
-            );
-        }
-        // Pelo canal humano a política de teste permite: o forbid não é uma negação geral.
-        for via in [ActingVia::Ui, ActingVia::Mobile, ActingVia::Api] {
-            assert_eq!(
-                decidir(&az, &Cenario::default(), ANA, ORGAO_A, via, acao),
-                Decision::Allow,
-                "{acao}"
-            );
+    for recurso in [documento(), processo()] {
+        for acao in A3 {
+            // P-45: A3 só por canal humano; `api` também é negado.
+            for via in [
+                ActingVia::Ai,
+                ActingVia::Mcp,
+                ActingVia::Extension,
+                ActingVia::Api,
+            ] {
+                let d = decidir_em(&az, &Cenario::default(), ANA, ORGAO_A, via, acao, recurso);
+                assert_eq!(
+                    d,
+                    Decision::Deny {
+                        policies: vec!["a3_bloqueio".into()],
+                        errors: vec![]
+                    },
+                    "{acao} via {} em {:?}",
+                    via.as_str(),
+                    recurso.kind
+                );
+            }
+            // Pelos canais humanos a política de teste permite: o forbid não é negação geral.
+            for via in [ActingVia::Ui, ActingVia::Mobile] {
+                let d = decidir_em(&az, &Cenario::default(), ANA, ORGAO_A, via, acao, recurso);
+                assert_eq!(d, Decision::Allow, "{acao} em {:?}", recurso.kind);
+            }
         }
     }
 }
@@ -453,4 +487,86 @@ fn adr_0006_entidade_fora_do_esquema_e_recusada() {
     let invalida =
         json!([{ "uid": p("Person", ANA), "attrs": { "tenant": "texto" }, "parents": [] }]);
     assert!(az.entities_from_json(&invalida.to_string()).is_err());
+}
+
+#[test]
+fn rnf_01_orgao_da_pessoa_vem_do_contexto_nao_das_entidades() {
+    // Ana é de A nas entidades; um contexto de B (JWT de outro órgão) não pode usar a
+    // entidade dela para ler como se fosse de A.
+    let d = decidir(
+        &autorizador(),
+        &Cenario::default(),
+        ANA,
+        ORGAO_B,
+        ActingVia::Ui,
+        "document.read",
+    );
+    let Decision::Deny { errors, .. } = d else {
+        panic!("deveria negar")
+    };
+    assert!(
+        errors.iter().any(|e| e.contains("órgão diferente")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn adr_0006_pessoa_sem_entidade_nega() {
+    let ninguem = "01940000-0000-7000-8000-0000000000ff";
+    let d = decidir(
+        &autorizador(),
+        &Cenario::default(),
+        ninguem,
+        ORGAO_A,
+        ActingVia::Ui,
+        "document.read",
+    );
+    assert!(matches!(d, Decision::Deny { .. }), "{d:?}");
+}
+
+#[test]
+fn adr_0032_nivel_de_acesso_desconhecido_nao_passa_entre_orgaos() {
+    for acesso in ["sigiloso", "Confidential", ""] {
+        let c = Cenario {
+            acesso,
+            grantees: vec![("Person", BRUNO)],
+            ..Cenario::default()
+        };
+        assert!(!le(&c, BRUNO, ORGAO_B), "{acesso:?}");
+    }
+}
+
+#[test]
+fn adr_0006_carga_exige_politicas_obrigatorias_e_recusa_templates() {
+    for (remover, extra, esperado) in [
+        (
+            Some("a3_bloqueio.cedar"),
+            None,
+            "obrigatória ausente: a3_bloqueio",
+        ),
+        (
+            Some("segregacao_funcoes.cedar"),
+            None,
+            "obrigatória ausente: segregacao_funcoes",
+        ),
+        (
+            None,
+            Some("@id(\"t\")\npermit (principal == ?principal, action, resource);"),
+            "templates não são aceitos",
+        ),
+    ] {
+        let dir = tempfile_dir::Dir::new();
+        for e in std::fs::read_dir(politicas()).expect("policies/") {
+            let p = e.expect("entrada").path();
+            if Some(p.file_name().expect("nome").to_str().expect("utf-8")) == remover {
+                continue;
+            }
+            std::fs::copy(&p, dir.path().join(p.file_name().expect("nome"))).expect("cópia");
+        }
+        if let Some(texto) = extra {
+            std::fs::write(dir.path().join("zz_template.cedar"), texto).expect("escrita");
+        }
+        let erro = Authorizer::from_dir(dir.path()).err().expect(esperado);
+        assert!(erro.to_string().contains(esperado), "{erro}");
+    }
 }

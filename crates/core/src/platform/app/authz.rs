@@ -14,8 +14,8 @@ use std::str::FromStr;
 
 use cedar_policy::{
     Authorizer as CedarAuthorizer, Context, Decision as CedarDecision, Entities, EntityId,
-    EntityTypeName, EntityUid, PolicyId, PolicySet, Request, RestrictedExpression, Schema,
-    ValidationMode, Validator,
+    EntityTypeName, EntityUid, EvalResult, PolicyId, PolicySet, Request, RestrictedExpression,
+    Schema, ValidationMode, Validator,
 };
 
 use crate::platform::domain::request_context::{Id128, RequestContext};
@@ -85,6 +85,10 @@ pub trait DenialSink {
     fn record(&self, denial: Denial);
 }
 
+/// Políticas sem as quais o `core` não sobe: o bloqueio A3 (regra inviolável) e a
+/// segregação de funções (RF-ORG-06).
+pub const POLITICAS_OBRIGATORIAS: &[&str] = &["a3_bloqueio", "segregacao_funcoes"];
+
 /// Políticas e esquema validados.
 pub struct Authorizer {
     schema: Schema,
@@ -123,9 +127,9 @@ impl Authorizer {
     pub fn from_dir(dir: &Path) -> Result<Self, AuthzError> {
         let mut arquivos: Vec<_> = fs::read_dir(dir)
             .map_err(|e| AuthzError::Load(format!("{}: {e}", dir.display())))?
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .collect();
+            .map(|e| e.map(|e| e.path()))
+            .collect::<Result<_, _>>()
+            .map_err(|e| AuthzError::Load(format!("{}: {e}", dir.display())))?;
         arquivos.sort();
         let esquemas: Vec<_> = arquivos
             .iter()
@@ -154,6 +158,12 @@ impl Authorizer {
             let texto = ler(arq)?;
             let lidas = PolicySet::from_str(&texto)
                 .map_err(|e| AuthzError::Policy(format!("{}: {e}", arq.display())))?;
+            if lidas.templates().next().is_some() {
+                return Err(AuthzError::Policy(format!(
+                    "{}: templates não são aceitos",
+                    arq.display()
+                )));
+            }
             for p in lidas.policies() {
                 let Some(id) = p.annotation("id") else {
                     return Err(AuthzError::Policy(format!(
@@ -170,11 +180,12 @@ impl Authorizer {
                     .map_err(|e| AuthzError::Policy(e.to_string()))?;
             }
         }
-        if policies.policies().next().is_none() {
-            return Err(AuthzError::Load(format!(
-                "nenhuma política em {}",
-                dir.display()
-            )));
+        for obrigatoria in POLITICAS_OBRIGATORIAS {
+            if !ids.contains(*obrigatoria) {
+                return Err(AuthzError::Policy(format!(
+                    "política obrigatória ausente: {obrigatoria}"
+                )));
+            }
         }
         let resultado = Validator::new(schema.clone()).validate(&policies, ValidationMode::Strict);
         let problemas: Vec<String> = resultado
@@ -255,6 +266,21 @@ impl Authorizer {
             Ok(c) => c,
             Err(e) => return negar(e.to_string()),
         };
+        // O órgão da pessoa vem do contexto (JWT validado), nunca só das entidades: se o
+        // carregador ou um cache entregar a pessoa com outro órgão, nega.
+        let tenant_ok = entities
+            .get(&principal)
+            .and_then(|p| p.attr("tenant"))
+            .is_some_and(|a| {
+                matches!(a, Ok(EvalResult::EntityUid(u))
+                if u.type_name().to_string() == "Tenant"
+                    && u.id().unescaped() == ctx.tenant_id().to_string())
+            });
+        if !tenant_ok {
+            return negar(
+                "entidade da pessoa ausente ou com órgão diferente do contexto".to_owned(),
+            );
+        }
         let pedido = match Request::new(principal, acao, recurso, contexto, Some(&self.schema)) {
             Ok(r) => r,
             Err(e) => return negar(e.to_string()),

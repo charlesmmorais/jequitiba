@@ -29,7 +29,7 @@ confidence-threshold = 0.93
 # acrescenta permissões ao Apache-2.0 (sem copyleft). ar_archive_writer é dependência de
 # build do psm, via stacker, dentro do cedar-policy-core (ADR 0006).
 exceptions = [
-    { allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer" },
+    { allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer@0.5.5" },
 ]
 unused-allowed-license = "allow"
 
