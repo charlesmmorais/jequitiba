@@ -9,7 +9,7 @@ mod comum;
 use std::path::Path;
 
 use jequitiba_core::platform::port::{
-    ActingVia, PersonId, RequestContext, TenantId, TenantTx, begin,
+    ActingVia, PersonId, RequestContext, TenantId, TenantTx, begin, pool_options,
 };
 use sqlx::Row;
 use sqlx::postgres::{PgPool, PgPoolOptions};
@@ -74,12 +74,15 @@ async fn banco() -> Banco {
            ('{ORGAO_A}', 'caso de A'), ('{ORGAO_B}', 'caso de B');
          INSERT INTO jequitiba.revoked_sessions (tenant_id, session_id, expires_at, reason) VALUES
            ('{ORGAO_A}', 'sessao-a', now() + interval '1 hour', 'teste'),
-           ('{ORGAO_B}', 'sessao-b', now() + interval '1 hour', 'teste');"
+           ('{ORGAO_B}', 'sessao-b', now() + interval '1 hour', 'teste');
+         INSERT INTO jequitiba.cohort_keys (tenant_id, kind, cohort, vault_key_name, key_alg) VALUES
+           ('{ORGAO_A}', 'annual', '2026', 'transit/a/2026', 'aes-256-gcm'),
+           ('{ORGAO_B}', 'annual', '2026', 'transit/b/2026', 'aes-256-gcm');"
     )))
     .execute(&admin)
     .await
     .expect("cenário sintético");
-    let app = PgPoolOptions::new()
+    let app = pool_options()
         .max_connections(1)
         .connect(&url("jequitiba_app", "senha-de-teste"))
         .await
@@ -120,6 +123,7 @@ async fn rnf_01_cada_orgao_le_so_as_proprias_linhas() {
         for tabela in [
             "jequitiba.tenants",
             "jequitiba.revoked_sessions",
+            "jequitiba.cohort_keys",
             "teste_isolamento.caso_ficticio",
         ] {
             let n = contar(&mut tx, &format!("SELECT count(*) FROM {tabela}")).await;
@@ -147,6 +151,10 @@ async fn rnf_01_escrita_em_outro_orgao_e_recusada() {
         format!(
             "INSERT INTO jequitiba.revoked_sessions (tenant_id, session_id, expires_at, reason) \
              VALUES ('{ORGAO_B}', 'x', now(), 'invasão')"
+        ),
+        format!(
+            "INSERT INTO jequitiba.cohort_keys (tenant_id, kind, cohort, vault_key_name, key_alg) \
+             VALUES ('{ORGAO_B}', 'annual', '2027', 'x', 'aes-256-gcm')"
         ),
         format!("UPDATE teste_isolamento.caso_ficticio SET tenant_id = '{ORGAO_B}'"),
     ] {
@@ -218,18 +226,44 @@ async fn rnf_01_sem_contexto_a_consulta_falha_fechada() {
 #[tokio::test]
 async fn rnf_01_papel_da_aplicacao_nao_contorna_a_rls() {
     let b = banco().await;
-    for sql in [
-        "SET ROLE jequitiba_owner",
-        "ALTER TABLE teste_isolamento.caso_ficticio DISABLE ROW LEVEL SECURITY",
-        "ALTER TABLE teste_isolamento.caso_ficticio NO FORCE ROW LEVEL SECURITY",
-        "DROP POLICY tenant_isolation ON teste_isolamento.caso_ficticio",
-        "ALTER ROLE jequitiba_app BYPASSRLS",
-        "UPDATE jequitiba.revoked_sessions SET reason = 'x'",
-        "DELETE FROM jequitiba.revoked_sessions",
-        "DELETE FROM jequitiba.cohort_keys",
+    // 42501: privilégio insuficiente (inclui "must be owner"); 42704: objeto inexistente
+    // para o papel. Erro de sintaxe (42601) não conta como recusa.
+    for (sql, esperado) in [
+        ("SET ROLE jequitiba_owner", "42501"),
+        (
+            "ALTER TABLE teste_isolamento.caso_ficticio DISABLE ROW LEVEL SECURITY",
+            "42501",
+        ),
+        (
+            "ALTER TABLE teste_isolamento.caso_ficticio NO FORCE ROW LEVEL SECURITY",
+            "42501",
+        ),
+        (
+            "DROP POLICY tenant_isolation ON teste_isolamento.caso_ficticio",
+            "42501",
+        ),
+        ("ALTER ROLE jequitiba_app BYPASSRLS", "42501"),
+        (
+            "UPDATE jequitiba.revoked_sessions SET reason = 'x'",
+            "42501",
+        ),
+        ("DELETE FROM jequitiba.revoked_sessions", "42501"),
+        ("DELETE FROM jequitiba.cohort_keys", "42501"),
+        ("TRUNCATE jequitiba.revoked_sessions", "42501"),
+        ("TRUNCATE teste_isolamento.caso_ficticio", "42501"),
+        (
+            "INSERT INTO jequitiba.tenants (name) VALUES ('órgão novo')",
+            "42501",
+        ),
+        ("CREATE TABLE jequitiba.invasora (x int)", "42501"),
     ] {
         let mut tx = begin(&b.app, &ctx(ORGAO_A)).await.expect("transação");
-        assert!(executar(&mut tx, sql).await.is_err(), "aceitou: {sql}");
+        let erro = executar(&mut tx, sql).await.expect_err(sql);
+        let codigo = erro
+            .as_database_error()
+            .and_then(sqlx::error::DatabaseError::code)
+            .map(|c| c.to_string());
+        assert_eq!(codigo.as_deref(), Some(esperado), "{sql}: {erro}");
         tx.rollback().await.expect("rollback");
     }
     // row_security = off não desliga a política para quem não tem BYPASSRLS: dá erro.
@@ -245,4 +279,25 @@ async fn rnf_01_papel_da_aplicacao_nao_contorna_a_rls() {
         "row_security = off não pode liberar as linhas"
     );
     tx.rollback().await.expect("rollback");
+}
+
+#[tokio::test]
+async fn rnf_01_contexto_de_sessao_nao_passa_para_a_proxima_requisicao() {
+    let b = banco().await;
+    // Um repositório indevido fixa o contexto de B para a sessão inteira (false).
+    let mut tx = begin(&b.app, &ctx(ORGAO_A)).await.expect("transação");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT set_config('app.tenant_id', '{ORGAO_B}', false)"
+    )))
+    .execute(tx.conn())
+    .await
+    .expect("set_config de sessão");
+    tx.commit().await.expect("commit");
+    // O pool (1 conexão) descarta a conexão contaminada: a próxima consulta sem contexto
+    // falha fechada em vez de ler as linhas de B.
+    let erro = sqlx::query("SELECT count(*) FROM teste_isolamento.caso_ficticio")
+        .fetch_one(&b.app)
+        .await
+        .expect_err("contexto de sessão vazou para a requisição seguinte");
+    assert!(erro.to_string().contains("app.tenant_id"), "{erro}");
 }

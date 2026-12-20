@@ -6,9 +6,30 @@
 //! políticas de linha fazem `current_setting` falhar e a consulta é abortada (falha
 //! fechada). A conexão só é alcançável por [`TenantTx`].
 
+use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 use crate::platform::domain::request_context::RequestContext;
+
+/// Opções de *pool* da aplicação. Uma conexão que chegue ao *pool*, ou saia dele, com
+/// `app.tenant_id` ou `app.person_id` definidos fora de uma transação (por exemplo, um
+/// `set_config(..., false)` indevido) é descartada: o contexto de um órgão nunca passa
+/// para a requisição seguinte, e a falha fechada continua valendo.
+#[must_use]
+pub fn pool_options() -> PgPoolOptions {
+    PgPoolOptions::new()
+        .before_acquire(|conn, _| Box::pin(async move { sem_contexto_de_sessao(conn).await }))
+        .after_release(|conn, _| Box::pin(async move { sem_contexto_de_sessao(conn).await }))
+}
+
+async fn sem_contexto_de_sessao(conn: &mut PgConnection) -> Result<bool, sqlx::Error> {
+    let (tenant, pessoa): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT current_setting('app.tenant_id', true), current_setting('app.person_id', true)",
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(tenant.unwrap_or_default().is_empty() && pessoa.unwrap_or_default().is_empty())
+}
 
 /// Transação aberta com o contexto do órgão já fixado.
 pub struct TenantTx {

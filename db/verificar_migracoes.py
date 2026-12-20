@@ -4,17 +4,21 @@
 Aplica todas as migrações de `db/migrations/` em ordem, num PostgreSQL 18.7 descartável
 (Docker), e confere o **catálogo** do banco resultante, não o texto do SQL:
 
-- toda tabela fora dos esquemas do sistema tem RLS ligada **e** `FORCE`;
-- tabela com coluna `tenant_id` tem política, e toda política que permite escrita tem
-  `WITH CHECK` presa a `current_setting('app.tenant_id')` (nada de `true`, nem de outro
-  tenant);
-- tabela sem `tenant_id` só é aceita com comentário `plataforma: <motivo>` e com
-  política presa a `app.tenant_id`;
-- política permissiva com `USING (true)` é recusada;
+- toda tabela fica no esquema `jequitiba`, tem dono `jequitiba_owner`, não é `UNLOGGED`
+  (salvo lista própria, vazia no M0) e tem RLS ligada **e** `FORCE`;
+- toda política permissiva, de qualquer comando, tem a forma canônica **exata**
+  (`tenant_id = current_setting('app.tenant_id')::uuid`, ou `id = …` nas tabelas de
+  plataforma com comentário `plataforma: <motivo>`), em USING e, quando o comando
+  escreve, também em WITH CHECK explícito; comparação da expressão inteira, nunca por
+  trecho (`… OR true` reprova);
+- existe a política padrão (`FOR ALL`) com USING e WITH CHECK canônicos;
+- tabela sem `tenant_id` só com comentário `plataforma: <motivo>`;
 - toda view tem `security_invoker = true`;
 - função `SECURITY DEFINER` só se estiver em `db/security_definer_allowlist.txt`;
-- o papel da aplicação (`jequitiba_app`) não é superusuário, não tem `BYPASSRLS` e não é
-  dono de nenhuma relação nem esquema.
+- o papel da aplicação (`jequitiba_app`) não é superusuário, não tem `BYPASSRLS`,
+  `CREATEROLE` nem `CREATEDB`, não participa de outro papel, não é dono de nada, não pode
+  criar objeto em esquema nem no banco e não tem `TRUNCATE` (que ignora a RLS),
+  `TRIGGER` nem `REFERENCES` em tabela alguma.
 
 Uso: python db/verificar_migracoes.py [--migracoes <pasta>] [--allowlist <arquivo>]
 Saída 0 se aprovado; 1 com os apontamentos; 2 se o Docker ou o banco não estiver disponível.
@@ -30,7 +34,12 @@ import uuid
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-IMAGEM = "postgres:18.7"
+# Mesmo digest da suíte Rust (V-72).
+IMAGEM = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
+ESQUEMAS_PERMITIDOS = {"jequitiba"}
+DONO = "jequitiba_owner"
+# Tabelas UNLOGGED permitidas (seção 11: só a busca do M2–M5). Vazia no M0.
+UNLOGGED_PERMITIDAS: set[str] = set()
 APP_ROLE = "jequitiba_app"
 
 
@@ -84,9 +93,11 @@ WITH esquemas AS (
   WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
     AND nspname NOT LIKE 'pg_temp%' AND nspname NOT LIKE 'pg_toast_temp%'
 ),
+app AS (SELECT oid FROM pg_roles WHERE rolname = 'jequitiba_app'),
 tabelas AS (
-  SELECT c.oid, n.nspname || '.' || c.relname AS nome, c.relrowsecurity AS rls,
-         c.relforcerowsecurity AS force,
+  SELECT c.oid, n.nspname AS esquema, n.nspname || '.' || c.relname AS nome,
+         c.relrowsecurity AS rls, c.relforcerowsecurity AS force, c.relpersistence AS persistencia,
+         pg_get_userbyid(c.relowner) AS dono,
          EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id'
                  AND NOT a.attisdropped) AS tem_tenant,
          obj_description(c.oid, 'pg_class') AS comentario
@@ -95,45 +106,71 @@ tabelas AS (
 )
 SELECT json_build_object(
   'tabelas', (SELECT coalesce(json_agg(json_build_object(
-      'nome', t.nome, 'rls', t.rls, 'force', t.force, 'tem_tenant', t.tem_tenant,
+      'nome', t.nome, 'esquema', t.esquema, 'rls', t.rls, 'force', t.force,
+      'persistencia', t.persistencia, 'dono', t.dono, 'tem_tenant', t.tem_tenant,
       'comentario', t.comentario,
       'politicas', (SELECT coalesce(json_agg(json_build_object(
           'nome', p.polname, 'comando', p.polcmd::text, 'permissiva', p.polpermissive,
           'using', pg_get_expr(p.polqual, p.polrelid), 'check', pg_get_expr(p.polwithcheck, p.polrelid)
-        ) ORDER BY p.polname), '[]') FROM pg_policy p WHERE p.polrelid = t.oid)
+        ) ORDER BY p.polname), '[]') FROM pg_policy p WHERE p.polrelid = t.oid),
+      'privilegios_app', (SELECT coalesce(json_agg(DISTINCT x.privilege_type ORDER BY x.privilege_type), '[]')
+        FROM pg_class c, aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) x, app
+        WHERE c.oid = t.oid AND x.grantee = app.oid)
     ) ORDER BY t.nome), '[]') FROM tabelas t),
+  'outras_relacoes', (SELECT coalesce(json_agg(json_build_object(
+      'nome', n.nspname || '.' || c.relname, 'tipo', c.relkind::text, 'dono', pg_get_userbyid(c.relowner),
+      'esquema', n.nspname) ORDER BY 1), '[]')
+    FROM pg_class c JOIN esquemas n ON n.oid = c.relnamespace WHERE c.relkind IN ('v', 'm', 'S', 'f')),
   'views', (SELECT coalesce(json_agg(json_build_object(
       'nome', n.nspname || '.' || c.relname, 'opcoes', c.reloptions) ORDER BY c.relname), '[]')
     FROM pg_class c JOIN esquemas n ON n.oid = c.relnamespace WHERE c.relkind IN ('v', 'm')),
   'definer', (SELECT coalesce(json_agg(p.oid::regprocedure::text ORDER BY 1), '[]')
     FROM pg_proc p JOIN esquemas n ON n.oid = p.pronamespace WHERE p.prosecdef),
-  'app', (SELECT json_build_object('existe', true, 'super', r.rolsuper, 'bypassrls', r.rolbypassrls,
+  'app', (SELECT json_build_object('super', r.rolsuper, 'bypassrls', r.rolbypassrls,
+      'createrole', r.rolcreaterole, 'createdb', r.rolcreatedb,
+      'membro_de', (SELECT coalesce(json_agg(pg_get_userbyid(m.roleid) ORDER BY 1), '[]')
+                    FROM pg_auth_members m WHERE m.member = r.oid),
       'dono_de', (SELECT coalesce(jsonb_agg(n.nspname || '.' || c.relname ORDER BY 1), '[]'::jsonb)
                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relowner = r.oid)
                  || (SELECT coalesce(jsonb_agg(n.nspname ORDER BY 1), '[]'::jsonb)
-                     FROM pg_namespace n WHERE n.nspowner = r.oid))
+                     FROM pg_namespace n WHERE n.nspowner = r.oid)
+                 || (SELECT coalesce(jsonb_agg(p.oid::regprocedure::text ORDER BY 1), '[]'::jsonb)
+                     FROM pg_proc p WHERE p.proowner = r.oid),
+      'cria_em_esquema', (SELECT coalesce(json_agg(n.nspname ORDER BY 1), '[]') FROM esquemas n
+                          WHERE has_schema_privilege(r.oid, n.oid, 'CREATE')),
+      'cria_no_banco', has_database_privilege(r.oid, current_database(), 'CREATE'))
     FROM pg_roles r WHERE r.rolname = 'jequitiba_app')
 );
 """
 
+PRIVILEGIOS_PROIBIDOS_APP = {"TRUNCATE", "TRIGGER", "REFERENCES"}
 
-def _presa_ao_tenant(expr: str | None, coluna: str) -> bool:
-    """A expressão exige `<coluna> = current_setting('app.tenant_id')::uuid`?"""
-    if not expr:
-        return False
-    e = " ".join(expr.split())
-    return (f"{coluna} = (current_setting('app.tenant_id'::text))::uuid" in e
-            or f"{coluna} = (current_setting('app.tenant_id'))::uuid" in e)
+
+def canonica(coluna: str) -> str:
+    """Forma exata que o PostgreSQL 18 devolve para a política padrão."""
+    return f"({coluna} = (current_setting('app.tenant_id'::text))::uuid)"
+
+
+def _igual(expr: str | None, coluna: str) -> bool:
+    return expr is not None and " ".join(expr.split()) == canonica(coluna)
 
 
 def analisar(cat: dict, allowlist: set[str]) -> list[str]:
     erros: list[str] = []
     for t in cat["tabelas"]:
         nome = t["nome"]
+        if t["esquema"] not in ESQUEMAS_PERMITIDOS:
+            erros.append(f"{nome}: esquema fora de {sorted(ESQUEMAS_PERMITIDOS)}")
+        if t["dono"] != DONO:
+            erros.append(f"{nome}: dono {t['dono']}, esperado {DONO}")
+        if t["persistencia"] == "u" and nome not in UNLOGGED_PERMITIDAS:
+            erros.append(f"{nome}: UNLOGGED fora da lista permitida (vazia no M0)")
         if not t["rls"]:
             erros.append(f"{nome}: RLS desligada (ENABLE ROW LEVEL SECURITY)")
         if not t["force"]:
             erros.append(f"{nome}: falta FORCE ROW LEVEL SECURITY")
+        for priv in sorted(set(t["privilegios_app"]) & PRIVILEGIOS_PROIBIDOS_APP):
+            erros.append(f"{nome}: {APP_ROLE} tem {priv} (TRUNCATE ignora a RLS; TRIGGER e REFERENCES não são da aplicação)")
         coluna = "tenant_id"
         if not t["tem_tenant"]:
             comentario = (t["comentario"] or "").strip()
@@ -145,18 +182,25 @@ def analisar(cat: dict, allowlist: set[str]) -> list[str]:
         if not pols:
             erros.append(f"{nome}: tabela sem política de linha")
             continue
-        if not any(p["permissiva"] and p["comando"] == "*" and _presa_ao_tenant(p["using"], coluna)
-                   and _presa_ao_tenant(p["check"] or p["using"], coluna) for p in pols):
-            erros.append(f"{nome}: falta a política padrão presa a app.tenant_id em USING e WITH CHECK")
+        if not any(p["permissiva"] and p["comando"] == "*" and _igual(p["using"], coluna)
+                   and _igual(p["check"], coluna) for p in pols):
+            erros.append(f"{nome}: falta a política padrão (FOR ALL) com USING e WITH CHECK canônicos explícitos")
         for p in pols:
+            if not p["permissiva"]:
+                continue  # restritiva só restringe
             rotulo = f"{nome}: política {p['nome']}"
-            if p["permissiva"] and (p["using"] or "").strip() == "true":
-                erros.append(f"{rotulo}: USING (true) libera todas as linhas")
-            escreve = p["comando"] in {"*", "a", "w"}
-            if p["permissiva"] and escreve:
-                check = p["check"] if p["check"] is not None else p["using"]
-                if not _presa_ao_tenant(check, coluna):
-                    erros.append(f"{rotulo}: WITH CHECK permissivo (aceita escrita fora do próprio tenant)")
+            if p["using"] is not None and not _igual(p["using"], coluna):
+                erros.append(f"{rotulo}: USING fora da forma canônica ({p['using']})")
+            if p["comando"] in {"*", "a", "w"}:
+                if p["check"] is None and p["comando"] != "*":
+                    erros.append(f"{rotulo}: escrita sem WITH CHECK explícito")
+                elif p["check"] is not None and not _igual(p["check"], coluna):
+                    erros.append(f"{rotulo}: WITH CHECK permissivo ou fora da forma canônica ({p['check']})")
+    for r in cat["outras_relacoes"]:
+        if r["esquema"] not in ESQUEMAS_PERMITIDOS:
+            erros.append(f"{r['nome']}: esquema fora de {sorted(ESQUEMAS_PERMITIDOS)}")
+        if r["dono"] != DONO:
+            erros.append(f"{r['nome']}: dono {r['dono']}, esperado {DONO}")
     for v in cat["views"]:
         if "security_invoker=true" not in (v["opcoes"] or []):
             erros.append(f"{v['nome']}: view sem security_invoker = true")
@@ -167,12 +211,18 @@ def analisar(cat: dict, allowlist: set[str]) -> list[str]:
     if not app:
         erros.append(f"papel {APP_ROLE} ausente")
     else:
-        if app["super"]:
-            erros.append(f"papel {APP_ROLE} é superusuário")
-        if app["bypassrls"]:
-            erros.append(f"papel {APP_ROLE} tem BYPASSRLS")
+        for chave, texto in [("super", "é superusuário"), ("bypassrls", "tem BYPASSRLS"),
+                             ("createrole", "tem CREATEROLE"), ("createdb", "tem CREATEDB")]:
+            if app[chave]:
+                erros.append(f"papel {APP_ROLE} {texto}")
+        for papel in app["membro_de"]:
+            erros.append(f"papel {APP_ROLE} participa de {papel} (SET ROLE contornaria a posse)")
         for obj in app["dono_de"]:
             erros.append(f"papel {APP_ROLE} é dono de {obj}")
+        for esq in app["cria_em_esquema"]:
+            erros.append(f"papel {APP_ROLE} pode criar objetos no esquema {esq}")
+        if app["cria_no_banco"]:
+            erros.append(f"papel {APP_ROLE} pode criar esquemas no banco")
     return erros
 
 
