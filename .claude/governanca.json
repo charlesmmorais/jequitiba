@@ -1,0 +1,15 @@
+{
+  "fonte": "ADR 0041, adendo 3 (autonomia de merge na fase de construção)",
+  "autonomia_merge_criticos": true,
+  "vigencia": "do merge do adendo 3 até o início do M10; no M10 este campo volta a false e o merge de caminho crítico volta a ser do revisor humano",
+  "checks_obrigatorios": [
+    "verificacao (make check)",
+    "segredos (gitleaks)",
+    "validador de pacotes (Windows)",
+    "perfil compose (make dev + make dev-teste)"
+  ],
+  "aprovacoes": {
+    "todos_criticos": ["revisor-seguranca"],
+    "db/": ["revisor-rls"]
+  }
+}

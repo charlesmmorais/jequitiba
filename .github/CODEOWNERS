@@ -1,9 +1,10 @@
 # Caminhos críticos (seção 15 do documento de visão; ADR 0041).
 # Com uma só conta no GitHub, este arquivo não bloqueia o merge no servidor.
-# Ele lista os caminhos críticos: pull request que toca algum deles é
-# mesclado só pelo revisor humano, pelo GitHub. O gancho de merge do agente
-# (.claude/hooks/portao_merge.py) lê esta lista e nega o merge ao agente
-# (ADR 0041, adendo 2).
+# O gancho de merge do agente (.claude/hooks/portao_merge.py) lê esta lista:
+# - adendo 3 do ADR 0041 (fase de construção, até o M10): o agente mescla pull request
+#   que toca caminho crítico só com as verificações obrigatórias verdes e a aprovação do
+#   subagente revisor-seguranca (e do revisor-rls em db/) presa ao commit atual;
+# - fora dessa fase (adendo 2): o merge de caminho crítico é do revisor, pelo GitHub.
 
 /policies/                              @charlesmmorais
 /db/migrations/                         @charlesmmorais
@@ -25,3 +26,10 @@
 /SECURITY.md                            @charlesmmorais
 /.github/                               @charlesmmorais
 /docs/adr/                              @charlesmmorais
+
+# Travas e exceções da cadeia de verificação (revisões da F07; adendo 3):
+/deny.toml                              @charlesmmorais
+/.cargo/                                @charlesmmorais
+/scripts/check.py                       @charlesmmorais
+/db/verificar_migracoes.py              @charlesmmorais
+/crates/arch-tests/                     @charlesmmorais
