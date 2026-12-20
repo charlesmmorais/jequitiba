@@ -3,3 +3,10 @@
 //! `rustdoc` obrigatório em todo item público (ADR 0022).
 
 #![deny(missing_docs)]
+
+/// Contexto de requisição e seus identificadores (seção 11, item 2).
+pub use crate::platform::domain::request_context::{
+    ActingVia, ContextError, Id128, PersonId, RequestContext, TenantId,
+};
+/// Transação com contexto de órgão (seção 11, item 3).
+pub use crate::platform::infra::tenancy::{TenancyError, TenantTx, begin};

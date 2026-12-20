@@ -10,8 +10,10 @@ Etapas:
 - ganchos: testes dos ganchos do agente (tests/hooks);
 - rust (F02): cargo fmt, clippy (pedantic como erro), testes (inclusive os de
   arquitetura), cargo deny e cargo audit;
-- web (F02): typecheck, eslint e build de apps/web.
-As fatias seguintes acrescentam verificações aqui (migrações, Cedar, isolamento).
+- web (F02): typecheck, eslint e build de apps/web;
+- migracoes (F05): verificador de migrações por catálogo (PostgreSQL 18.7 em Docker)
+  e os testes dele. Os testes Rust de integração (isolamento) também usam Docker.
+As fatias seguintes acrescentam verificações aqui (Cedar, auditoria).
 Ferramenta ausente é falha, nunca etapa pulada. Para limitar a memória da
 compilação, use CARGO_BUILD_JOBS (risco R12 do M0).
 Código de saída 0 se tudo passou; 1 se alguma verificação falhou.
@@ -158,6 +160,15 @@ def checar_web() -> list[str]:
     return erros
 
 
+def checar_migracoes() -> list[str]:
+    if not (RAIZ / "db" / "migrations").is_dir():
+        return ["db/migrations ausente: as migrações existem desde a F05"]
+    erros = _rodar([sys.executable, "db/verificar_migracoes.py"], RAIZ, "verificador de migrações")
+    erros += _rodar([sys.executable, "-m", "unittest", "discover", "-s", "db/testes"], RAIZ,
+                    "testes do verificador de migrações")
+    return erros
+
+
 def main() -> int:
     todas = {
         "agente": ("configuração do agente", checar_config_agente),
@@ -165,6 +176,7 @@ def main() -> int:
         "ganchos": ("testes dos ganchos", checar_testes_ganchos),
         "rust": ("Rust (fmt, clippy, testes, deny, audit)", checar_rust),
         "web": ("web (typecheck, eslint, build)", checar_web),
+        "migracoes": ("migrações (verificador por catálogo e testes)", checar_migracoes),
     }
     parser = argparse.ArgumentParser(description="Verificação rápida do Jequitibá.")
     parser.add_argument("--etapas", default=",".join(todas),
