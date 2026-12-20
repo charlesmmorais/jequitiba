@@ -222,6 +222,11 @@ def validate(pkg_dir: str, schema: dict) -> tuple[dict | None, list[str]]:
 
 
 def main(argv: list[str]) -> int:
+    # Saída sempre em UTF-8: no Windows o padrão é a página de código local (cp1252), e
+    # quem lê a saída (scripts/check.py, testes, CI) a decodifica como UTF-8.
+    for fluxo in (sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8")
     if len(argv) != 3:
         print("uso: validar_pacote.py <pasta-do-pacote> <pacote.schema.json>", file=sys.stderr)
         return 2

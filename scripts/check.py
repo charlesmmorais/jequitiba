@@ -28,6 +28,11 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 
+# No Windows a saída padrão usa a página de código local; as mensagens têm acentos.
+for _fluxo in (sys.stdout, sys.stderr):
+    if hasattr(_fluxo, "reconfigure"):
+        _fluxo.reconfigure(encoding="utf-8")
+
 
 def _frontmatter(arq: Path) -> dict[str, str]:
     texto = arq.read_text(encoding="utf-8")
