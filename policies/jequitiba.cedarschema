@@ -1,0 +1,51 @@
+// Esquema Cedar do Jequitibá (ADR 0006; seção 11; F07 do M0).
+// Tipos da seção 5 necessários às políticas do M0. As entidades reais (Case, Document)
+// nascem no M2; até lá os testes usam entidades sintéticas com este esquema (R8).
+// Validado em modo estrito pelo `core` ao carregar as políticas e na CI.
+
+// Agrupamento para pertença por herança (`principal in …`): participantes,
+// credenciais explícitas e destinatários de compartilhamento vigentes.
+entity Group;
+
+entity Tenant in [Group];
+entity OrgUnit in [OrgUnit, Tenant, Group];
+entity Team in [Tenant, Group];
+
+entity Person in [OrgUnit, Team, Tenant, Group] {
+  tenant: Tenant,
+  units: Set<OrgUnit>,
+  // Calculado pelo carregador de entidades (lotações, delegações, substituições e
+  // tabela de conflitos do órgão; RF-ORG-06).
+  hasConflictingRoles: Bool,
+};
+
+entity Case {
+  tenant: Tenant,
+  ownerUnit: OrgUnit,
+  participants: Group,
+  explicitCredentials: Group,
+  // Só grants vigentes: o carregador filtra revogados e vencidos (seção 11).
+  activeGrantees: Group,
+};
+
+entity Document {
+  tenant: Tenant,
+  case: Case,
+  accessLevel: String,
+  classificationGrade: String,
+};
+
+type RequestContext = {
+  actingVia: String,
+};
+
+action "document.read"
+  appliesTo { principal: [Person], resource: [Document], context: RequestContext };
+
+// Ações A3 (efeito jurídico, de permissão ou de aprovação): bloqueadas para
+// actingVia ∈ {ai, mcp, extension} (a3_bloqueio.cedar). Os recursos específicos de cada
+// uma (Summons, DispositionBatch, AIProposal...) entram nos marcos que os trazem.
+action "signature.sign", "summons.acknowledge", "disposition.approve", "disposition.execute",
+       "access_level.downgrade", "security_classification.modify", "permission.modify",
+       "ai_proposal.approve"
+  appliesTo { principal: [Person], resource: [Document, Case], context: RequestContext };

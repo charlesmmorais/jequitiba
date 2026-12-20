@@ -14,6 +14,11 @@ thiserror = "=2.0.21"
 # F05 (V-73). sqlx sem `tls-rustls` (puxa ring): o TLS do banco entra na F06 pelo
 # crates/crypto com aws-lc-rs (ADR 0044).
 sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "postgres"] }
+# F07 (V-29, V-75). default-features = false não basta para tirar as extensões
+# (ipaddr, decimal, datetime): o cedar-policy-formatter as reativa no cedar-policy-core.
+cedar-policy = { version = "=4.16.0", default-features = false }
+# Testes das políticas (entidades em JSON do Cedar); já vem na árvore pelo cedar-policy.
+serde_json = "=1.0.157"
 tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }
 
 [workspace.lints.rust]

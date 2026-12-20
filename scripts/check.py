@@ -146,6 +146,25 @@ def checar_rust() -> list[str]:
     ]
     for cmd, rotulo in passos:
         erros += _rodar(cmd, RAIZ, rotulo)
+    erros += checar_excecoes_audit()
+    return erros
+
+
+# Exceções de .cargo/audit.toml: crate que só pode estar no Cargo.lock, nunca compilado (P-41).
+NAO_COMPILADOS = {"RUSTSEC-2026-0543": "chrono"}
+
+
+def checar_excecoes_audit() -> list[str]:
+    erros = []
+    for aviso, crate in NAO_COMPILADOS.items():
+        r = subprocess.run(["cargo", "tree", "--locked", "--workspace", "--all-features", "--target", "all",
+                            "-e", "all", "-i", crate], cwd=RAIZ, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            erros.append(f"cargo tree falhou ao conferir a exceção {aviso}: {r.stderr.strip()[-300:]}")
+        elif r.stdout.strip():
+            erros.append(f"{crate} passou a ser compilado: a exceção {aviso} de .cargo/audit.toml "
+                         f"deixou de valer (P-41)")
     return erros
 
 

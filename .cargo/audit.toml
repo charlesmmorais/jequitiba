@@ -1,0 +1,10 @@
+# Configuração do cargo-audit (F07 do M0). Cada exceção tem motivo e trava em
+# scripts/check.py que a invalida se o motivo deixar de valer (P-41).
+[advisories]
+ignore = [
+  # chrono 0.4.46 sem manutenção. Está no Cargo.lock só como dependência opcional do
+  # serde_with (via cedar-policy), não ativada por nenhuma feature: não é compilado
+  # (`cargo tree -i chrono` vazio). O cargo-deny, que analisa o grafo, não o acusa.
+  # scripts/check.py reprova se o chrono passar a ser compilado.
+  "RUSTSEC-2026-0543",
+]
