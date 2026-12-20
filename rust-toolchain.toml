@@ -1,0 +1,5 @@
+# Versão fixada do Rust (V-24). Atualização só por pull request de manutenção (regra 7 da seção 15).
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
