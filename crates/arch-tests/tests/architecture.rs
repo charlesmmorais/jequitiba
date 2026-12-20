@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use jequitiba_arch_tests::{
     CONTEXTS, LAYERS, check_context_boundaries, check_crypto_crate_allowlist,
     check_crypto_dependencies, check_crypto_paths, check_domain_purity,
-    check_no_module_indirection, check_no_own_proc_macro, check_port_docs, workspace_renames,
+    check_no_module_indirection, check_no_own_proc_macro, check_port_docs,
+    check_tenant_context_only_in_tenancy, workspace_renames,
 };
 
 fn repo_root() -> PathBuf {
@@ -92,6 +93,7 @@ fn secao_15_imports_entre_contextos_e_pureza_da_domain() {
         errors.extend(check_domain_purity(&r, &text));
         errors.extend(check_port_docs(&r, &text));
         errors.extend(check_no_module_indirection(&r, &text));
+        errors.extend(check_tenant_context_only_in_tenancy(&r, &text));
     }
     assert_clean(&errors);
 }

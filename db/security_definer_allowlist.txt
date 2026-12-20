@@ -1,0 +1,3 @@
+# Funções SECURITY DEFINER aprovadas (seção 11, item 5). Uma por linha, no formato
+# esquema.nome(tipos dos argumentos), exatamente como em pg_proc::regprocedure.
+# Lista vazia no M0: qualquer SECURITY DEFINER reprova o verificador de migrações.

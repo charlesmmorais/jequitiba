@@ -11,6 +11,10 @@ publish = false
 
 [workspace.dependencies]
 thiserror = "=2.0.21"
+# F05 (V-73). sqlx sem `tls-rustls` (puxa ring): o TLS do banco entra na F06 pelo
+# crates/crypto com aws-lc-rs (ADR 0044).
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "postgres"] }
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

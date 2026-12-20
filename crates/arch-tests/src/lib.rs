@@ -601,6 +601,38 @@ pub fn check_no_module_indirection(rel_to_src: &str, src: &str) -> Vec<String> {
     errors
 }
 
+/// Arquivo único do `core` que pode fixar o contexto de órgão no banco.
+pub const TENANCY_FILE: &str = "platform/infra/tenancy.rs";
+
+/// Regra da seção 11, item 3: só `platform/infra/tenancy.rs` fixa ou lê o contexto de
+/// órgão no banco. Em qualquer outro fonte do `core`, citar `set_config`,
+/// `app.tenant_id`, `app.person_id` ou `row_security` (inclusive dentro de texto SQL)
+/// reprova, porque um `set_config(..., false)` fora dali vazaria o contexto da sessão.
+#[must_use]
+pub fn check_tenant_context_only_in_tenancy(rel_to_src: &str, src: &str) -> Vec<String> {
+    if rel_to_src == TENANCY_FILE {
+        return Vec::new();
+    }
+    // Linhas de comentário (inclusive `///` e `//!`) não contam; texto SQL dentro de
+    // literais conta.
+    let texto: String = src
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .to_lowercase();
+    [
+        "set_config",
+        "app.tenant_id",
+        "app.person_id",
+        "row_security",
+    ]
+    .iter()
+    .filter(|p| texto.contains(*p))
+    .map(|p| format!("{rel_to_src}: cita `{p}`; o contexto de órgão só se fixa em {TENANCY_FILE}"))
+    .collect()
+}
+
 /// Regra do ADR 0022: nenhuma *proc-macro* própria. Nenhum crate do workspace se
 /// declara `proc-macro`, e nenhum fonte define uma.
 #[must_use]
@@ -1073,5 +1105,28 @@ aws-lc-rs = "1"
             "work/app/mod.rs",
             "// include!(\"x\")\nmod y;",
         ));
+    }
+
+    #[test]
+    fn secao_11_contexto_de_orgao_so_em_tenancy() {
+        assert_no_errors(&check_tenant_context_only_in_tenancy(
+            "platform/domain/x.rs",
+            "//! Fixa `app.tenant_id` (ver tenancy).\n/// set_config local.\nfn f() {}",
+        ));
+        assert_no_errors(&check_tenant_context_only_in_tenancy(
+            TENANCY_FILE,
+            "sqlx::query(\"SELECT set_config('app.tenant_id', $1, true)\")",
+        ));
+        for src in [
+            "sqlx::query(\"SELECT set_config('app.tenant_id', $1, false)\")",
+            "let q = \"SET app.tenant_id = 'x'\";",
+            "let q = \"SET row_security = off\";",
+        ] {
+            assert_ne!(
+                check_tenant_context_only_in_tenancy("work/infra/repo.rs", src).len(),
+                0,
+                "{src}"
+            );
+        }
     }
 }
