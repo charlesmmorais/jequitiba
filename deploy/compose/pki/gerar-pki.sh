@@ -60,7 +60,7 @@ done
 openssl pkcs8 -topk8 -nocrypt -inform PEM -in "$DIR/keycloak.key" -outform DER -out "$DIR/keycloak.pk8"
 # Só desenvolvimento: os serviços rodam com UIDs diferentes e leem o próprio par.
 chmod 755 "$DIR"
-chmod 644 "$DIR"/*.crt "$DIR"/*.key
-# O pgjdbc recusa chave legível por outros: 0640 (o Keycloak roda no grupo 0).
-chmod 640 "$DIR/keycloak.pk8"
+chmod 644 "$DIR"/*.crt "$DIR"/*.key "$DIR/keycloak.pk8"
+# O pgjdbc recusa chave legível por outros: o Keycloak copia a sua para dentro do
+# contêiner com 0600 (compose.yaml).
 echo "PKI de desenvolvimento em $DIR (CA em $CA; domínio de confiança ${DOMINIO})"
