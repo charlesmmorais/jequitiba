@@ -6,7 +6,7 @@ Uso: python scripts/check.py [--etapas nome1,nome2]   (padrão: todas)
 
 Etapas:
 - agente: configuração do agente (settings.json, .mcp.json, subagentes e skills);
-- pacotes: validador de pacotes sobre todos os pacotes em pacotes/;
+- pacotes: validador de pacotes sobre todos os pacotes em pacotes/ e testes do validador;
 - ganchos: testes dos ganchos do agente (tests/hooks);
 - rust (F02): cargo fmt, clippy (pedantic como erro), testes (inclusive os de
   arquitetura), cargo deny e cargo audit;
@@ -29,6 +29,11 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
+
+# No Windows a saída padrão usa a página de código local; as mensagens têm acentos.
+for _fluxo in (sys.stdout, sys.stderr):
+    if hasattr(_fluxo, "reconfigure"):
+        _fluxo.reconfigure(encoding="utf-8")
 
 
 def _frontmatter(arq: Path) -> dict[str, str]:
@@ -77,6 +82,11 @@ def checar_pacotes() -> list[str]:
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             erros.append(f"{manifesto.parent.relative_to(RAIZ).as_posix()}:\n{r.stdout}{r.stderr}".rstrip())
+    # Testes do próprio validador (fase L1 do M0-P; AC01).
+    r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "sdk/esquema/testes"],
+                       cwd=RAIZ, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        erros.append(f"testes do validador falharam:\n{r.stdout}{r.stderr}".rstrip())
     return erros
 
 
