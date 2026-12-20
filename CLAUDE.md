@@ -17,7 +17,7 @@ Leia a seção 1 do documento antes de qualquer tarefa. Onde algo divergir, vale
 
 ## Git e merge (ADR 0041)
 - Nunca commit nem push na `main`; nunca push forçado. Um pull request por fatia vertical, citando os RFs.
-- Merge só por `gh pr merge --squash`, com verificações verdes, e só de pull request que não toca caminho do `.github/CODEOWNERS`. Pull request com caminho crítico: abra e avise o revisor; **o merge é dele, pelo GitHub** (ADR 0041, adendo 2). O gancho `.claude/hooks/portao_merge.py` confere.
+- Merge só por `gh pr merge --squash` (na sessão de nuvem, sem GraphQL: `gh api -X PUT repos/<dono>/<repo>/pulls/<n>/merge -f merge_method=squash`), com verificações verdes, e só de pull request que não toca caminho do `.github/CODEOWNERS`. Pull request com caminho crítico: abra e avise o revisor; **o merge é dele, pelo GitHub** (ADR 0041, adendo 2). O gancho `.claude/hooks/portao_merge.py` confere.
 - `.claude/` e `CLAUDE.md` só mudam pelas ferramentas de edição, nunca pelo shell.
 - Nunca mude regras ou segurança do repositório (ruleset, Actions, colaboradores) sem pedido explícito do revisor.
 - Mensagens de commit sem a linha "Claude-Session: ...".

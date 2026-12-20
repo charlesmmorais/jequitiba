@@ -6,6 +6,9 @@ Nega:
 - `gh pr merge` com verificação pendente ou falhando;
 - `gh pr merge` de pull request que toca caminho crítico do `.github/CODEOWNERS`:
   esse merge é sempre do revisor, pelo GitHub (adendo 2 do ADR 0041);
+- o mesmo pela API REST (`gh api -X PUT repos/<dono>/<repo>/pulls/<n>/merge -f
+  merge_method=squash`, a forma que funciona sem GraphQL nas sessões de nuvem), com as
+  mesmas regras; auto-merge pela API (`ccr/auto_merge`) sempre negado;
 - comando de shell que grave em `.claude/` ou `CLAUDE.md` (sed -i, tee, redirecionamento,
   mv, cp, rm e afins, ou script que abra arquivo para escrita).
 Pede confirmação ao revisor ("ask") para mudar regras ou segurança do repositório.
@@ -33,6 +36,9 @@ RE_PUSH_FORCADO = re.compile(_GIT + _SEP + r"(?:\s--force(?:-with-lease)?\b|\s-[
 RE_PUSH_MAIN = re.compile(_GIT + _SEP + r"\s(?:\S*:)?(?:refs/heads/)?main(?=\s|$|[;&|])")
 RE_PUSH = re.compile(_GIT + r"(?P<resto>" + _SEP + r")")
 RE_MERGE = re.compile(r"\bgh\s+pr\s+merge\b(?P<resto>" + _SEP + r")")
+# Merge e auto-merge pela API REST (sessões de nuvem não têm GraphQL).
+RE_MERGE_API = re.compile(r"\bgh\s+api\b" + _SEP + r"pulls/[^/\s'\"]+/merge\b" + _SEP)
+RE_AUTO_MERGE_API = re.compile(r"\bgh\s+api\b" + _SEP + r"pulls/[^/\s'\"]+/ccr/auto_merge\b")
 RE_CONFIG_REPO = re.compile(
     r"\bgh\s+repo\s+edit\b"
     r"|\bgh\s+api\b" + _SEP + r"(?:-X|--method)\s*(?:PUT|PATCH|POST|DELETE)\b" + _SEP +
@@ -175,6 +181,12 @@ def avaliar(comando: str, consultar: Consulta = _consultar_pr,
         return "ask", ("Mudança em regras ou segurança do repositório: o agente só faz isso "
                        "com pedido explícito do revisor (ADR 0041).")
 
+    if RE_AUTO_MERGE_API.search(comando):
+        return "deny", "Auto-merge é proibido ao agente (ADR 0041)."
+    m_api = RE_MERGE_API.search(comando)
+    if m_api:
+        return _avaliar_merge_api(m_api.group(0), consultar, padroes)
+
     m = RE_MERGE.search(comando)
     if not m:
         return "allow", ""
@@ -200,6 +212,50 @@ def avaliar(comando: str, consultar: Consulta = _consultar_pr,
         elif not a.startswith("-") and numero is None:
             numero = a
         i += 1
+    return _avaliar_pr(numero, repo, consultar, padroes)
+
+
+def _avaliar_merge_api(trecho: str, consultar: Consulta, padroes: list[str] | None) -> tuple[str, str]:
+    """Merge pela API REST (`gh api -X PUT repos/<dono>/<repo>/pulls/<n>/merge -f
+    merge_method=squash`), a forma que funciona sem GraphQL. Mesmas regras do
+    `gh pr merge`: só squash, verificações verdes e nenhum caminho crítico."""
+    try:
+        args = shlex.split(trecho)
+    except ValueError:
+        return "deny", "Não foi possível interpretar o comando de merge."
+    alvo, metodo, campos, i = None, None, [], 2
+    while i < len(args):
+        a = args[i]
+        if a in {"-X", "--method"} and i + 1 < len(args):
+            metodo = args[i + 1].upper()
+            i += 2
+            continue
+        if a.startswith("--method="):
+            metodo = a.split("=", 1)[1].upper()
+        elif a in {"-f", "-F", "--field", "--raw-field"} and i + 1 < len(args):
+            campos.append(args[i + 1])
+            i += 2
+            continue
+        elif a.startswith(("--field=", "--raw-field=")):
+            campos.append(a.split("=", 1)[1])
+        elif a.startswith("-"):
+            return "deny", f"Opção não aceita no merge pela API: {a} (ADR 0041)."
+        elif alvo is None:
+            alvo = a
+        i += 1
+    m = re.fullmatch(r"/?repos/([\w.-]+/[\w.-]+)/pulls/(\d+)/merge", alvo or "")
+    if not m:
+        return "deny", "Endereço de merge pela API não reconhecido."
+    if metodo != "PUT":
+        return "deny", "Merge pela API só com -X PUT."
+    metodos = [c.split("=", 1)[1] for c in campos if c.startswith("merge_method=")]
+    if metodos != ["squash"]:
+        return "deny", "Merge só por squash (-f merge_method=squash)."
+    return _avaliar_pr(m.group(2), m.group(1), consultar, padroes)
+
+
+def _avaliar_pr(numero: str | None, repo: str | None, consultar: Consulta,
+                padroes: list[str] | None) -> tuple[str, str]:
     try:
         pr = consultar(numero, repo)
     except Exception as e:  # falha fechado
