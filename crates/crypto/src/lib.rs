@@ -10,11 +10,15 @@
 //! trata o dado como inválido (por exemplo, a raiz de Merkle com `alg` desconhecido,
 //! na F09).
 //!
-//! Na F02 o crate só define a lista. As primitivas entram com as fatias que as usam,
-//! sempre pelo provedor aws-lc-rs (V-36).
+//! Primitivas pelo provedor aws-lc-rs (V-36): resumo e MAC ([`digest`]), TLS interno
+//! com troca de chaves só híbrida e mTLS SPIFFE ([`tls`], [`spiffe`]; F06a).
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+
+pub mod digest;
+pub mod spiffe;
+pub mod tls;
 
 use std::fmt;
 
