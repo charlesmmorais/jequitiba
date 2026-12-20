@@ -1,7 +1,7 @@
 # Jequitibá · Motor declarativo de processos e regras de negócio
 
-**Especificação técnica v0.1 · 19/12/2026 · Proposta para revisão**  
-Local: `docs/laboratorio/motor-declarativo.md`. Base de integração: proposta v0.9.6 (`docs/propostas/v0.9.6.md`, ADRs 0047 a 0050), sobre a visão v0.9.5. Esta especificação não altera os ADRs vigentes.
+**Especificação técnica v0.1.1 · 19/12/2026 · Aprovada pelo revisor com a v0.9.6 (não normativa; os critérios valem no produto)**  
+Local: `docs/laboratorio/motor-declarativo.md`. Base de integração: proposta v0.9.6 (`docs/propostas/v0.9.6.md`, ADRs 0047 a 0050), sobre a visão v0.9.7. Esta especificação não altera os ADRs vigentes.
 
 **Revisão de 19/12/2026** (pedido do revisor):
 
@@ -78,10 +78,10 @@ O plano descreve origem, destino, regra aplicada, fatos referenciados, documento
 
 ## 3. Empacotamento e publicação
 
-O [esquema atual](https://github.com/charlesmmorais/jequitiba/blob/bb80a05d36194d885a393e0e2658b01c107276f3/sdk/esquema/pacote.schema.json) fecha as propriedades de `contents`. O [validador](https://github.com/charlesmmorais/jequitiba/blob/bb80a05d36194d885a393e0e2658b01c107276f3/sdk/esquema/validar_pacote.py) interpreta `workflows` como roteiros com `phases` e `steps`. Os YAML da seção 6 são propostas de outro formato. Não os colocar em `contents.workflows` do pacote v1.
+O esquema atual (`sdk/esquema/pacote.schema.json`) fecha as propriedades de `contents`. O validador (`sdk/esquema/validar_pacote.py`) interpreta `workflows` como roteiros com `phases` e `steps`. Os YAML da seção 6 são propostas de outro formato. Não os colocar em `contents.workflows` do pacote v1.
 
 1. **Laboratório.** Manter arquivos avulsos com `format: jequitiba.flow/v0.1`. Carregar apenas as três definições do diretório de teste.
-2. **Integração.** Propor em ADR um manifesto `jequitiba.pacote/v2` com `contents.process_definitions`, lista de caminhos relativos. Continuar lendo v1 sem alterar sua semântica. Um leitor incompatível deve recusar v2 explicitamente.
+2. **Integração.** Adotar, conforme o ADR 0048 (aceito), o manifesto `jequitiba.pacote/v2` com `contents.process_definitions`, lista de caminhos relativos. Continuar lendo v1 sem alterar sua semântica. Um leitor incompatível deve recusar v2 explicitamente.
 3. **Vinculação.** Na instalação, resolver o tipo de processo, papéis locais, campos, documentos, calendário, dependências e política de cada evento. Apresentar diferenças e o impacto antes da ativação.
 4. **Publicação.** Salvar texto original, representação compilada, digest com algoritmo, identidade do publicador, data, versão do compilador e dependências exatas. Publicação não ativa automaticamente o fluxo.
 5. **Ativação.** Um administrador autorizado escolhe uma versão por tipo de processo e órgão. Novos casos fixam essa versão. Se a definição exigida estiver indisponível, impedir início e explicar a causa. Nunca rebaixar silenciosamente para roteiro guiado.
@@ -115,12 +115,12 @@ O arquivo contém um mapa YAML com chaves textuais únicas. Usar o subconjunto c
 
 ### 4.1. Fatos e regras
 
-Cada comparação contém `field` e exatamente um operador. `eq` compara valores escalares de mesmo tipo. `gt` compara inteiros. A linguagem não converte texto em número nem aceita booleano como inteiro. Valores monetários usam centavos de real em inteiro de 64 bits com verificação de limites. O comando do cliente não pode informar o resultado de uma regra.
+Cada comparação contém `field` e exatamente um operador. `eq` compara valores escalares de mesmo tipo. `gt` compara valores ordenáveis do mesmo tipo: inteiro, dinheiro (em centavos) ou data (dia numérico em `America/Sao_Paulo`), conforme o ADR 0048. A linguagem não converte texto em número nem aceita booleano como inteiro. Valores monetários usam centavos de real em inteiro de 64 bits com verificação de limites. O comando do cliente não pode informar o resultado de uma regra.
 
 | Fato | Tipo | Fonte autorizada no exemplo |
 |---|---|---|
 | pesquisa_revisada | booleano | Revisão confirmada da memória de preços vigente |
-| estimativa_centavos | inteiro | Memória de cálculo homologada para o cenário de teste |
+| estimativa_centavos | dinheiro (centavos) | Memória de cálculo homologada para o cenário de teste |
 | pendencias | inteiro não negativo | Quantidade de impedimentos abertos no processo atual. Recomendações consultivas não viram veto automático |
 | evidencias_validas | inteiro não negativo | Evidências aceitas e ainda vigentes para o achado em exame |
 
@@ -366,11 +366,11 @@ As entregas são propostas para Charles e Claude Code. O agente implementa em PR
 
 | Entrega | Dependência | Trabalho | Critério de saída |
 |---|---|---|---|
-| E0 · Contrato | Visão atual | Propor ADR para modo controlado, empacotamento, limites e compatibilidade. Registrar escopo de EC04–EC08 | Charles aceita a separação entre roteiro, regra e autorização e o impacto nos marcos |
+| E0 · Contrato (concluída: ADRs 0047 a 0050) | Visão atual | ADR para modo controlado, empacotamento, limites e compatibilidade. Registrar escopo de EC04–EC08 | Charles aceita a separação entre roteiro, regra e autorização e o impacto nos marcos |
 | E1 · Linguagem | E0 | Criar JSON Schema fechado, leitor restrito, catálogo de teste, diagnósticos e testes das três definições | T01–T03 passam e o pacote 14133 permanece válido |
 | E2 · Avaliador Rust | E1 e workspace do M0 | Compilar grafo e regras, avaliar fatos, produzir plano e comparar percursos com os exemplos | T04 e T05 passam sem banco e sem efeitos externos |
 | E3 · Execução transacional | E2, identidade, RLS, Cedar e auditoria do núcleo | Criar migrações, tarefas, histórico, recibos e comandos. Integrar segregação e A3 | T06–T09 passam em dois órgãos, inclusive com concorrência |
-| E4 · Consulta jurídica | E3 e revisões documentais | Implementar chamadas, revisão de insumos, retorno idempotente e devolução | T10 e T11 demonstrados no M0-P |
+| E4 · Consulta jurídica | E3 e revisões documentais | Implementar chamadas, revisão de insumos, retorno idempotente e devolução | T10, T11 e T17 aceitos no M3, no produto. O M0-P só demonstra em laboratório, sem valor de aceite |
 | E5 · Caixa e prazos (M2) · Auditoria (depois do piloto) | E4 e calendário | Distribuir tarefas, apresentar impedimentos, prazos e acesso filtrado. **Depois do piloto:** ligar caso de auditoria independente | T13 no M2. T12 depois do piloto |
 | E6 · Publicação controlada (M3) · Migração e desempenho (depois do piloto) | E5 e suporte a pacotes do M3 | Publicar, ativar e retirar versões (M3). **Depois do piloto:** comparar e migrar versões, testar desempenho | T15 e a parte de T14 sobre instalação e ativação no M3. A parte de migração de T14 e o T16 depois do piloto |
 
@@ -384,7 +384,7 @@ As entregas são propostas para Charles e Claude Code. O agente implementa em PR
 | T02 | Inserir chave duplicada, alias, papel inexistente, tipo incorreto, campo estranho e referência quebrada | Rejeição na validação sem traceback ou armazenamento parcial |
 | T03 | Remover retorno jurídico, criar recursão, estado isolado, ciclo sem saída e segregação impossível | Compilador identifica o erro e o caminho afetado |
 | T04 | Fornecer zero, verdadeiro, número em texto, valor ausente e estimativa válida | Tipagem estrita. Ausência ou inconsistência bloqueia. R$ 288 mil com demais fatos válidos passa |
-| T05 | Percorrer os seis caminhos da seção 10 duas vezes com as mesmas entradas | Mesmos destinos e planos ordenados, sem leitura externa pelo avaliador |
+| T05 | Percorrer os sete caminhos da seção 10 duas vezes com as mesmas entradas | Mesmos destinos e planos ordenados, sem leitura externa pelo avaliador |
 | T06 | Tentar decisão A3 por IA, MCP, extensão, worker e usuário sem alçada | Nenhuma decisão confirmada. Negativas registradas |
 | T07 | Acumular papel de autor e revisor, trocar órgão e reutilizar conexão | Impedir revisão própria e leitura cruzada, inclusive em prévia e histórico |
 | T08 | Disputar a mesma revisão com dois comandos e repetir pedido idêntico | Uma confirmação, um conflito e repetição sem tarefa duplicada |
@@ -395,10 +395,10 @@ As entregas são propostas para Charles e Claude Code. O agente implementa em PR
 | T13 | Injetar feriado, vencer e reatribuir uma tarefa | Vencimento reproduzível e alerta único por ocorrência. Nenhuma decisão automática |
 | T14 · *migração depois do piloto* | Publicar versão nova com casos antigos em andamento e tentar migrar com consulta aberta | Novos casos usam a ativação. Antigos conservam a versão. Migração indevida bloqueada |
 | T15 | Recriar o histórico a partir das referências de uma decisão autorizada | Localizar definição, revisões, regra, fundamento, responsável e momento, respeitando as permissões atuais |
-| T17 | Após parecer contrário, enviar `autorizar` sem `cites`, depois com `cites` da revisão superada do parecer (`parecer-01`) e por fim com a revisão vigente (`parecer-02`); escrever o nome do parecer só no texto da motivação | As duas primeiras tentativas e a citação só no texto são recusadas. Só a citação estrutural da revisão exigida em `requires` passa |
 | T16 · *depois do piloto* | Medir 1.000 avaliações após aquecimento, definição de 100 estados e 32 comparações por regra | Meta de laboratório de p95 até 10 ms para avaliação pura. Relatar hardware, versão, amostra e latência transacional separadamente |
+| T17 | Após parecer contrário, enviar `autorizar` sem `cites`, depois com `cites` da revisão superada do parecer (`parecer-01`) e por fim com a revisão vigente (`parecer-02`); escrever o nome do parecer só no texto da motivação | As duas primeiras tentativas e a citação só no texto são recusadas. Só a citação estrutural da revisão exigida em `requires` passa |
 
-T16 é uma hipótese de desempenho. Registrar medições antes de adotar qualquer compromisso operacional. Os critérios T01–T16 precisam de evidências do produto integrado ou do componente indicado. O verificador de referência cobre somente parte dos casos.
+T16 é uma hipótese de desempenho. Registrar medições antes de adotar qualquer compromisso operacional. Os critérios T01–T17 precisam de evidências do produto integrado ou do componente indicado. O verificador de referência cobre somente parte dos casos.
 
 ## 9. Evoluções condicionadas à experiência do piloto
 
@@ -429,6 +429,6 @@ O script não substitui o compilador de produção, não valida todo o esquema e
 
 ### Referências do projeto
 
-- [Visão e arquitetura do Jequitibá, seções 5, 6, 8, 10, 11, 16 e 19](https://github.com/charlesmmorais/jequitiba/blob/bb80a05d36194d885a393e0e2658b01c107276f3/docs/visao-arquitetura.md).
-- [Roteiro guiado de referência](https://github.com/charlesmmorais/jequitiba/blob/bb80a05d36194d885a393e0e2658b01c107276f3/pacotes/exemplos/br.gov.exemplo.contratacao-tic-14133/roteiros/contratacao-solucao-tic.yaml).
+- Visão e arquitetura do Jequitibá (`docs/visao-arquitetura.md`), seções 5, 6, 8, 10, 11, 16 e 19.
+- Roteiro guiado de referência (`pacotes/exemplos/br.gov.exemplo.contratacao-tic-14133/roteiros/contratacao-solucao-tic.yaml`).
 - `docs/laboratorio/M0-P.md`, cenário de laboratório para contratação de TIC, principalmente EC04 a EC08. O vínculo é de referência e não modifica a especificação anterior.

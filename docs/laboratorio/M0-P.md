@@ -1,14 +1,15 @@
 # Jequitibá · M0-P — Contratação de TIC pela Lei 13.303/2016
 
-**Especificação de produto e engenharia do laboratório · v0.2 · 19/12/2026 · Proposta para revisão de Charles**
+**Especificação de produto e engenharia do laboratório · v0.2.1 · 19/12/2026 · Aprovada pelo revisor com a v0.9.6 (não normativa; aceite oficial só no produto)**
 
-Local: `docs/laboratorio/M0-P.md`. Referência de arquitetura: proposta v0.9.6 (`docs/propostas/v0.9.6.md`) sobre a visão v0.9.5. Este documento define o que implementar e como demonstrar o resultado. Os testes especificados estão pendentes.
+Local: `docs/laboratorio/M0-P.md`. Referência de arquitetura: proposta v0.9.6 (`docs/propostas/v0.9.6.md`) sobre a visão v0.9.7. Este documento define o que implementar e como demonstrar o resultado. Os testes especificados estão pendentes.
 
 **Nomes usados neste documento.**
 
 - **Fases de implementação: L1 a L7.** Na v0.1 eram F1 a F7; mudaram para não se confundirem com as fatias F01 a F12 do M0.
 - **Etapas do cenário: EC01 a EC18.** Na v0.1 eram J01 a J18; mudaram para não se confundirem com as jornadas J1 a J8 do documento de visão.
 - **Entregas do motor: E0 a E6** (`docs/laboratorio/motor-declarativo.md`).
+- **Requisitos do laboratório: RP01 a RP16.** Na v0.2 eram P01 a P16; mudaram para não se confundirem com as pendências P-01 a P-34 de `docs/perguntas.md`.
 
 **Mudanças da v0.2** (pedido do revisor, 19/12/2026):
 
@@ -36,7 +37,7 @@ Cada tela e exportação deve exibir **SIMULAÇÃO · SEM EFEITO JURÍDICO**. Os
 
 ## 2. Base normativa e limites do perfil
 
-A Lei 13.303 disciplina o regime da estatal. O perfil de referência usa o RILC público do Serpro, Deliberação LA-008/2024. Outra estatal precisa de perfil próprio. O protótipo não importa as regras do pacote de Lei 14.133 nem presume a aplicação geral da IN SGD/ME 94/2022. A classificação do objeto e o enquadramento cabem à autoridade competente.
+A Lei 13.303 disciplina o regime da estatal. O perfil de referência usa o RILC público do Serpro, Deliberação LA-008/2024 (versão vigente conferida em 19/12/2026, V-55). Outra estatal precisa de perfil próprio. O protótipo não importa as regras do pacote de Lei 14.133 nem presume a aplicação geral da IN SGD/ME 94/2022. A classificação do objeto e o enquadramento cabem à autoridade competente.
 
 | Origem | Aplicação ao cenário | Como comprovar no protótipo |
 |---|---|---|
@@ -136,22 +137,22 @@ Os identificadores locais complementam a arquitetura. RF-TRB-01 a 07, RF-DOC-01 
 
 | ID | Requisito funcional | Etapas | Aceite |
 |---|---|---|---|
-| P01 | Instalar e validar a nova versão do pacote estatal, exibir prévia, rejeitar regime incompatível e fixar versão por processo | EC01–EC03 | AC01 |
-| P02 | Diferenciar demanda, priorização, processo e autorização de contratar. Preservar vínculo e impedir duplicação | EC01–EC08 | AC02 |
-| P03 | Exibir na caixa a próxima tarefa, responsável, prazo, pendência e documento de origem | EC01–EC18 | AC03 |
-| P04 | Gerar ETP, matriz e TR com campos rastreáveis. Bloquear omissões obrigatórias e tratar inviabilidade | EC04–EC06 | AC04 |
-| P05 | Normalizar preços, recalcular totais e preservar referência aceita ou rejeitada com motivo | EC05–EC06 | AC05 |
-| P06 | Comparar versões, responder a recomendações, exigir citação do parecer contrário e reabrir decisões afetadas por mudança | EC07–EC09 | AC06 |
-| P07 | Conferir órgão, competência, origem humana e segregação em cada decisão | EC02–EC18 | AC07 |
-| P08 | Projetar autos públicos por campos permitidos e controlar acesso à pesquisa, inclusive exportações | EC05–EC18 | AC08 |
-| P09 | Controlar divulgação, prazo mínimo de divulgação e retificações no calendário do processo | EC09 | AC09 |
-| P10 | Registrar os eventos externos do certame com comprovante, origem e identificador únicos, e abrir conflito para evento repetido divergente, sem lógica de certame | EC10–EC14 | AC10 |
-| P11 | Vincular o contrato registrado aos autos e exigir a designação do fiscal antes da execução | EC14–EC15 | AC11 |
-| P12 | Exigir, em cada competência, documento de medição que cite a cláusula do TR e decisão motivada do fiscal sobre a fatura. Sem cálculo de desempenho nem de preço | EC15–EC16 | AC12 |
-| P13 | Encerrar só com os documentos de medição, decisões do fiscal e comprovantes das 12 competências presentes e vinculados, sem duplicidade. Sem cálculo de pagamento, saldo nem conciliação | EC17–EC18 | AC13 |
-| P14 | Reconstituir a história com documentos anteriores, decisões, acessos e eventos externos | EC01–EC18 | AC14 |
-| P15 | Retomar após falha e rejeitar comando concorrente obsoleto sem gravar avanço parcial | EC01–EC18 | AC15 |
-| P16 | Medir a jornada e testar a compreensão das pendências por outro perfil | EC07, EC16 | AC16 |
+| RP01 | Instalar e validar a nova versão do pacote estatal, exibir prévia, rejeitar regime incompatível e fixar versão por processo | EC01–EC03 | AC01 |
+| RP02 | Diferenciar demanda, priorização, processo e autorização de contratar. Preservar vínculo e impedir duplicação | EC01–EC08 | AC02 |
+| RP03 | Exibir na caixa a próxima tarefa, responsável, prazo, pendência e documento de origem | EC01–EC18 | AC03 |
+| RP04 | Gerar ETP, matriz e TR com campos rastreáveis. Bloquear omissões obrigatórias e tratar inviabilidade | EC04–EC06 | AC04 |
+| RP05 | Normalizar preços, recalcular totais e preservar referência aceita ou rejeitada com motivo | EC05–EC06 | AC05 |
+| RP06 | Comparar versões, responder a recomendações, exigir citação do parecer contrário e reabrir decisões afetadas por mudança | EC07–EC09 | AC06 |
+| RP07 | Conferir órgão, competência, origem humana e segregação em cada decisão | EC02–EC18 | AC07 |
+| RP08 | Projetar autos públicos por campos permitidos e controlar acesso à pesquisa, inclusive exportações | EC05–EC18 | AC08 |
+| RP09 | Controlar divulgação, prazo mínimo de divulgação e retificações no calendário do processo | EC09 | AC09 |
+| RP10 | Registrar os eventos externos do certame com comprovante, origem e identificador únicos, e abrir conflito para evento repetido divergente, sem lógica de certame | EC10–EC14 | AC10 |
+| RP11 | Vincular o contrato registrado aos autos e exigir a designação do fiscal antes da execução | EC14–EC15 | AC11 |
+| RP12 | Exigir, em cada competência, documento de medição que cite a cláusula do TR e decisão motivada do fiscal sobre a fatura. Sem cálculo de desempenho nem de preço | EC15–EC16 | AC12 |
+| RP13 | Encerrar só com os documentos de medição, decisões do fiscal e comprovantes das 12 competências presentes e vinculados, sem duplicidade. Sem cálculo de pagamento, saldo nem conciliação | EC17–EC18 | AC13 |
+| RP14 | Reconstituir a história com documentos anteriores, decisões, acessos e eventos externos | EC01–EC18 | AC14 |
+| RP15 | Retomar após falha e rejeitar comando concorrente obsoleto sem gravar avanço parcial | EC01–EC18 | AC15 |
+| RP16 | Medir a jornada e testar a compreensão das pendências por outro perfil | EC07, EC16 | AC16 |
 
 ### Conteúdo mínimo das peças
 

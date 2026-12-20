@@ -1,6 +1,7 @@
 # ADR 0050 · Chamadas correlacionadas e evolução das instâncias
 
-**Status: aceito pelo revisor humano** · 19/12/2026 · [Proposta v0.9.5](../propostas/v0.9.6.md)
+- **Status:** aceito pelo revisor humano em 19/12/2026 · [Proposta v0.9.6](../propostas/v0.9.6.md)
+- **Relacionados:** ADRs 0008 e 0047 a 0049; RF-FLX-06, 07, 09 e 10.
 
 **Contexto.** Pareceres podem chegar fora de ordem e uma nova publicação pode mudar regras enquanto há processos em curso.
 

@@ -1,8 +1,9 @@
 # Caminhos críticos (seção 15 do documento de visão; ADR 0041).
 # Com uma só conta no GitHub, este arquivo não bloqueia o merge no servidor.
-# Ele marca, no pull request, os caminhos cujo merge exige o "aprovado" do
-# revisor humano registrado no próprio pull request. O gancho de merge do
-# agente (.claude/hooks/portao_merge.py) confere esse registro.
+# Ele lista os caminhos críticos: pull request que toca algum deles é
+# mesclado só pelo revisor humano, pelo GitHub. O gancho de merge do agente
+# (.claude/hooks/portao_merge.py) lê esta lista e nega o merge ao agente
+# (ADR 0041, adendo 2).
 
 /policies/                              @charlesmmorais
 /db/migrations/                         @charlesmmorais

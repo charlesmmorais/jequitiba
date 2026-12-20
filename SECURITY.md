@@ -23,7 +23,7 @@ Não inclua dados reais de pessoas ou de órgãos no relato. Use dados sintétic
 
 ## Prazo
 
-O projeto se compromete a preparar a correção de vulnerabilidade crítica em até 72 horas a partir da confirmação (seção 15 do documento de visão, regra 7). O relato e a correção são divulgados depois que a versão corrigida estiver disponível.
+O projeto se compromete a abrir o pull request com a correção de vulnerabilidade crítica em até 72 horas a partir da divulgação (seção 15 do documento de visão, regra 7). O relato e a correção são divulgados depois que a versão corrigida estiver disponível.
 
 ## Escopo
 
