@@ -4,8 +4,13 @@ Nega:
 - push forçado e push para a `main` (inclusive com `git -C <dir>`);
 - `gh pr merge` sem `--squash`, com `--admin`, `--merge`, `--rebase` ou `--auto`;
 - `gh pr merge` com verificação pendente ou falhando;
-- `gh pr merge` de pull request que toca caminho crítico do `.github/CODEOWNERS`:
-  esse merge é sempre do revisor, pelo GitHub (adendo 2 do ADR 0041);
+- `gh pr merge` sem as verificações obrigatórias de `.claude/governanca.json` presentes;
+- `gh pr merge` de pull request que toca caminho crítico do `.github/CODEOWNERS`, salvo
+  quando `.claude/governanca.json` liga a autonomia de merge da fase de construção (adendo
+  3 do ADR 0041, até o M10) **e** o pull request tem, para o commit atual, o marcador de
+  aprovação de cada subagente revisor exigido (`<!-- revisor-seguranca: aprovado <SHA> -->`;
+  em `db/`, também o do `revisor-rls`). Sem a autonomia ligada, vale o adendo 2: o merge
+  de caminho crítico é do revisor, pelo GitHub;
 - o mesmo pela API REST (`gh api -X PUT repos/<dono>/<repo>/pulls/<n>/merge -f
   merge_method=squash`, a forma que funciona sem GraphQL nas sessões de nuvem), com as
   mesmas regras; auto-merge pela API (`ccr/auto_merge`) sempre negado;
@@ -125,8 +130,14 @@ def _consultar_pr(numero: str | None, repo: str | None = None, gh: GhJson = _gh_
         raise RuntimeError("verificações demais para conferir")
     for s in gh(f"repos/{repo}/commits/{sha}/status").get("statuses") or []:
         rollup.append({"context": s.get("context"), "state": (s.get("state") or "").upper()})
-    return {"number": pr["number"], "baseRefName": pr["base"]["ref"], "files": arquivos,
-            "statusCheckRollup": rollup}
+    comentarios: list[dict] = []
+    for pagina in range(1, 31):
+        lote = gh(f"repos/{repo}/issues/{numero}/comments?per_page=100&page={pagina}")
+        comentarios += [{"body": c.get("body") or ""} for c in lote]
+        if len(lote) < 100:
+            break
+    return {"number": pr["number"], "baseRefName": pr["base"]["ref"], "headRefOid": sha,
+            "files": arquivos, "statusCheckRollup": rollup, "comments": comentarios}
 
 
 def _ramo_atual() -> str:
@@ -163,7 +174,8 @@ def _avaliar_governanca(comando: str) -> tuple[str, str] | None:
 def avaliar(comando: str, consultar: Consulta = _consultar_pr,
             ramo_atual: Callable[[], str] = _ramo_atual,
             padroes: list[str] | None = None,
-            cwd: Path | None = None) -> tuple[str, str]:
+            cwd: Path | None = None,
+            gov: dict | None = None) -> tuple[str, str]:
     """Devolve (decisão, motivo); decisão ∈ {"allow", "deny", "ask"}."""
     if RE_PUSH_FORCADO.search(comando):
         return "deny", "Push forçado é proibido ao agente (ADR 0041)."
@@ -185,7 +197,7 @@ def avaliar(comando: str, consultar: Consulta = _consultar_pr,
         return "deny", "Auto-merge é proibido ao agente (ADR 0041)."
     m_api = RE_MERGE_API.search(comando)
     if m_api:
-        return _avaliar_merge_api(m_api.group(0), consultar, padroes)
+        return _avaliar_merge_api(m_api.group(0), consultar, padroes, gov)
 
     m = RE_MERGE.search(comando)
     if not m:
@@ -212,10 +224,11 @@ def avaliar(comando: str, consultar: Consulta = _consultar_pr,
         elif not a.startswith("-") and numero is None:
             numero = a
         i += 1
-    return _avaliar_pr(numero, repo, consultar, padroes)
+    return _avaliar_pr(numero, repo, consultar, padroes, gov)
 
 
-def _avaliar_merge_api(trecho: str, consultar: Consulta, padroes: list[str] | None) -> tuple[str, str]:
+def _avaliar_merge_api(trecho: str, consultar: Consulta, padroes: list[str] | None,
+                       gov: dict | None = None) -> tuple[str, str]:
     """Merge pela API REST (`gh api -X PUT repos/<dono>/<repo>/pulls/<n>/merge -f
     merge_method=squash`), a forma que funciona sem GraphQL. Mesmas regras do
     `gh pr merge`: só squash, verificações verdes e nenhum caminho crítico."""
@@ -251,27 +264,75 @@ def _avaliar_merge_api(trecho: str, consultar: Consulta, padroes: list[str] | No
     metodos = [c.split("=", 1)[1] for c in campos if c.startswith("merge_method=")]
     if metodos != ["squash"]:
         return "deny", "Merge só por squash (-f merge_method=squash)."
-    return _avaliar_pr(m.group(2), m.group(1), consultar, padroes)
+    return _avaliar_pr(m.group(2), m.group(1), consultar, padroes, gov)
+
+
+def governanca(raiz: Path | None = None) -> dict:
+    """Lê `.claude/governanca.json` (ADR 0041, adendo 3). Ausente ou ilegível: sem
+    autonomia para caminho crítico (falha fechado)."""
+    arq = (raiz or raiz_projeto()) / ".claude" / "governanca.json"
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"autonomia_merge_criticos": False, "checks_obrigatorios": [], "aprovacoes": {}}
+    return dados if isinstance(dados, dict) else {"autonomia_merge_criticos": False}
+
+
+RE_APROVACAO = re.compile(r"<!--\s*(revisor-[a-z]+):\s*aprovado\s+([0-9a-f]{40})\s*-->")
+
+
+def aprovacoes_do_commit(comentarios: list[dict], sha: str) -> set[str]:
+    """Revisores que aprovaram exatamente o commit `sha` (marcador do adendo 3)."""
+    feitas = set()
+    for c in comentarios or []:
+        for revisor, sha_marcado in RE_APROVACAO.findall(c.get("body") or ""):
+            if sha and sha_marcado == sha:
+                feitas.add(revisor)
+    return feitas
+
+
+def _checks_presentes(rollup: list[dict], obrigatorios: list[str]) -> list[str]:
+    nomes = {c.get("name") or c.get("context") for c in rollup or []}
+    return [n for n in obrigatorios if n not in nomes]
 
 
 def _avaliar_pr(numero: str | None, repo: str | None, consultar: Consulta,
-                padroes: list[str] | None) -> tuple[str, str]:
+                padroes: list[str] | None, gov: dict | None = None) -> tuple[str, str]:
     try:
         pr = consultar(numero, repo)
     except Exception as e:  # falha fechado
         return "deny", f"Não foi possível consultar o pull request; merge negado por segurança: {e}"
     if pr.get("baseRefName") != "main":
         return "deny", "O portão de merge só aceita pull request com base na main."
+    gov = gov if gov is not None else governanca()
+    faltam = _checks_presentes(pr.get("statusCheckRollup") or [], list(gov.get("checks_obrigatorios") or []))
+    if faltam:
+        return "deny", f"Verificações obrigatórias que não rodaram neste pull request: {', '.join(faltam)}."
     ok, ruins = _verificacoes_ok(pr.get("statusCheckRollup") or [])
     if not ok:
         return "deny", f"Verificações pendentes ou falhando: {ruins}."
     padroes = padroes if padroes is not None else padroes_codeowners(raiz_projeto())
     criticos = sorted(f["path"] for f in pr.get("files") or [] if caminho_critico(f.get("path", ""), padroes))
-    if criticos:
-        lista = ", ".join(criticos[:10]) + (" ..." if len(criticos) > 10 else "")
+    if not criticos:
+        return "allow", ""
+    lista = ", ".join(criticos[:10]) + (" ..." if len(criticos) > 10 else "")
+    if gov.get("autonomia_merge_criticos") is not True:
         return "deny", ("O pull request toca caminho crítico do CODEOWNERS "
                         f"({lista}): o merge é do revisor, pelo GitHub. Avise o revisor "
                         "(adendo 2 do ADR 0041).")
+    # Adendo 3 do ADR 0041: caminho crítico só com a aprovação dos subagentes revisores
+    # presa ao commit atual do pull request.
+    regras = gov.get("aprovacoes") or {}
+    exigidas = set(regras.get("todos_criticos") or ["revisor-seguranca"])
+    for prefixo, revisores in regras.items():
+        if prefixo != "todos_criticos" and any(c.startswith(prefixo) for c in criticos):
+            exigidas |= set(revisores)
+    sha = pr.get("headRefOid") or ""
+    faltando = sorted(exigidas - aprovacoes_do_commit(pr.get("comments") or [], sha))
+    if faltando:
+        return "deny", ("O pull request toca caminho crítico do CODEOWNERS "
+                        f"({lista}): falta a aprovação de {', '.join(faltando)} para o commit "
+                        f"{sha or '(desconhecido)'} (adendo 3 do ADR 0041).")
     return "allow", ""
 
 

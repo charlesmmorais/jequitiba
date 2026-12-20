@@ -26,17 +26,22 @@ PADROES = _comum.padroes_codeowners(RAIZ)
 SHA = "a" * 40
 
 
-def _pr(arquivos, comentarios=(), verificacoes=(), base="main"):
+def _pr(arquivos, comentarios=(), verificacoes=(), base="main", sha=SHA):
     return lambda numero, repo=None: {
-        "number": 1, "baseRefName": base,
+        "number": 1, "baseRefName": base, "headRefOid": sha,
         "files": [{"path": a} for a in arquivos],
         "comments": [{"body": c} for c in comentarios],
         "statusCheckRollup": list(verificacoes),
     }
 
 
-def _avaliar(cmd, pr=None, ramo="m0/01-governanca", cwd=RAIZ):
-    return pm.avaliar(cmd, consultar=pr or _pr([]), ramo_atual=lambda: ramo, padroes=PADROES, cwd=cwd)
+# Governança neutra (sem autonomia, sem checks obrigatórios): comportamento do adendo 2.
+GOV_ADENDO_2 = {"autonomia_merge_criticos": False, "checks_obrigatorios": [], "aprovacoes": {}}
+
+
+def _avaliar(cmd, pr=None, ramo="m0/01-governanca", cwd=RAIZ, gov=None):
+    return pm.avaliar(cmd, consultar=pr or _pr([]), ramo_atual=lambda: ramo, padroes=PADROES, cwd=cwd,
+                      gov=GOV_ADENDO_2 if gov is None else gov)
 
 
 class TestCaminhosCriticos(unittest.TestCase):
@@ -197,6 +202,8 @@ def _gh_falso(pr, arquivos, check_runs=(), statuses=(), abertos=None):
             return {"check_runs": list(check_runs)}
         if caminho.endswith("/status"):
             return {"statuses": list(statuses)}
+        if "/comments?" in caminho:
+            return []
         raise AssertionError(caminho)
 
     return gh, pedidos
@@ -292,6 +299,71 @@ class TestMergePelaApi(unittest.TestCase):
     def test_leitura_do_pull_request_nao_e_merge(self):
         for cmd in ["gh api repos/dono/repo/pulls/7", "gh api repos/dono/repo/pulls/7/files"]:
             self.assertEqual(_avaliar(cmd)[0], "allow", cmd)
+
+
+class TestAdendo3(unittest.TestCase):
+    """ADR 0041, adendo 3: autonomia de merge na fase de construção, até o M10."""
+
+    CHECKS = ["verificacao (make check)", "segredos (gitleaks)", "validador de pacotes (Windows)",
+              "perfil compose (make dev + make dev-teste)"]
+    VERDES = [{"name": n, "status": "COMPLETED", "conclusion": "SUCCESS"} for n in CHECKS]
+    GOV = {"autonomia_merge_criticos": True, "checks_obrigatorios": CHECKS,
+           "aprovacoes": {"todos_criticos": ["revisor-seguranca"], "db/": ["revisor-rls"]}}
+    CMD = "gh api -X PUT repos/dono/repo/pulls/7/merge -f merge_method=squash"
+
+    @staticmethod
+    def marcador(revisor, sha=SHA):
+        return f"Revisão sem achado aberto.\n<!-- {revisor}: aprovado {sha} -->"
+
+    def avaliar(self, arquivos, comentarios=(), verificacoes=None, gov=None):
+        pr = _pr(arquivos, comentarios=comentarios, verificacoes=self.VERDES if verificacoes is None else verificacoes)
+        return _avaliar(self.CMD, pr, gov=self.GOV if gov is None else gov)
+
+    def test_arquivo_de_governanca_do_repositorio_e_valido(self):
+        gov = pm.governanca(RAIZ)
+        self.assertIs(gov["autonomia_merge_criticos"], True)
+        self.assertEqual(gov["checks_obrigatorios"], self.CHECKS)
+
+    def test_critico_com_aprovacao_do_commit_atual_e_permitido(self):
+        self.assertEqual(self.avaliar(["policies/a.cedar"], [self.marcador("revisor-seguranca")])[0], "allow")
+
+    def test_critico_sem_aprovacao_e_negado(self):
+        decisao, motivo = self.avaliar(["policies/a.cedar"])
+        self.assertEqual(decisao, "deny")
+        self.assertIn("revisor-seguranca", motivo)
+
+    def test_aprovacao_de_outro_commit_nao_vale(self):
+        velho = "b" * 40
+        self.assertEqual(self.avaliar(["CLAUDE.md"], [self.marcador("revisor-seguranca", velho)])[0], "deny")
+
+    def test_migracao_exige_tambem_o_revisor_rls(self):
+        so_seguranca = [self.marcador("revisor-seguranca")]
+        decisao, motivo = self.avaliar(["db/migrations/x.sql"], so_seguranca)
+        self.assertEqual(decisao, "deny")
+        self.assertIn("revisor-rls", motivo)
+        ambos = so_seguranca + [self.marcador("revisor-rls")]
+        self.assertEqual(self.avaliar(["db/migrations/x.sql"], ambos)[0], "allow")
+
+    def test_marcador_malformado_nao_vale(self):
+        for texto in [f"revisor-seguranca: aprovado {SHA}", f"<!-- revisor-seguranca: aprovado {SHA[:39]} -->",
+                      f"<!-- revisor-seguranca: APROVADO-ish {SHA} -->"]:
+            self.assertEqual(self.avaliar(["policies/a.cedar"], [texto])[0], "deny", texto)
+
+    def test_check_obrigatorio_ausente_nega_mesmo_sem_caminho_critico(self):
+        tres = self.VERDES[:3]
+        decisao, motivo = self.avaliar(["README.md"], verificacoes=tres)
+        self.assertEqual(decisao, "deny")
+        self.assertIn("perfil compose", motivo)
+
+    def test_sem_autonomia_volta_o_adendo_2(self):
+        gov = dict(self.GOV, autonomia_merge_criticos=False)
+        decisao, motivo = self.avaliar(["policies/a.cedar"], [self.marcador("revisor-seguranca")], gov=gov)
+        self.assertEqual(decisao, "deny")
+        self.assertIn("adendo 2", motivo)
+
+    def test_governanca_ausente_falha_fechada(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIs(pm.governanca(Path(d))["autonomia_merge_criticos"], False)
 
 
 class TestSaidaDoGancho(unittest.TestCase):

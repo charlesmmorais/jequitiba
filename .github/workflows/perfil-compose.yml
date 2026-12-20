@@ -1,14 +1,11 @@
 # Perfil compose (critério C1 do M0): sobe o make dev e roda os testes de fumaça
 # (item 11 da suíte de conformidade desde a F04, CT-10, token com tenant_id) e os dois
-# testes de unseal do cofre. Em PR que toca deploy/ e todas as noites (matriz noturna).
+# testes de unseal do cofre. Em todo PR (check obrigatório do ruleset, adendo 3 do ADR
+# 0041) e todas as noites (matriz noturna).
 name: perfil-compose
 
 on:
   pull_request:
-    paths:
-      - "deploy/**"
-      - "Makefile"
-      - ".github/workflows/perfil-compose.yml"
   schedule:
     - cron: "17 5 * * *"
 

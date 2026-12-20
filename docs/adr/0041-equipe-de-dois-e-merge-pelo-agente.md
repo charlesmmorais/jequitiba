@@ -1,6 +1,6 @@
 # ADR 0041 · Equipe de duas pessoas e merge pelo agente
 
-- **Status:** aceito pelo revisor humano em 19/12/2026 (merge do pull request #1). **Adendo 1 de 19/12/2026** (revisão da F01): aprovação presa ao commit, marcador postado só pelo revisor, governança do agente protegida e risco residual da conta única. **Adendo 2 de 19/12/2026** (em vigor desde o merge do pull request #6): governança simplificada; o revisor faz o merge de todo pull request com caminho crítico e o marcador deixa de existir. Os dois adendos estão no fim deste arquivo.
+- **Status:** aceito pelo revisor humano em 19/12/2026 (merge do pull request #1). **Adendo 1 de 19/12/2026** (revisão da F01): aprovação presa ao commit, marcador postado só pelo revisor, governança do agente protegida e risco residual da conta única. **Adendo 2 de 19/12/2026** (em vigor desde o merge do pull request #6): governança simplificada; o revisor faz o merge de todo pull request com caminho crítico e o marcador deixa de existir. **Adendo 3 de 20/12/2026** (em vigor desde o merge do seu pull request, até o início do M10): autonomia de merge na fase de construção. Os três adendos estão no fim deste arquivo.
 - **Altera:** ADR 0031 e a seção 15 ("Papéis" e "Caminhos com revisão humana obrigatória"), além do critério C6 do M0.
 - **Relacionados:** ADR 0031 (desenvolvimento por Claude Code com guardrails verificáveis); `docs/marcos/M0.md`; perguntas P-09, P-18 e P-19.
 
@@ -116,3 +116,38 @@ Até lá, valem a lista atual do `CODEOWNERS`, as regras `ask` e a trava.
 ### Situação dos itens deixados ao revisor (atualizado em 19/12/2026)
 
 A lista reduzida de caminhos críticos, a retirada das regras `ask` e a eventual retirada da trava de gravação pelo shell estão registradas como pendência **P-34**, com o revisor como responsável. Até a decisão, valem a lista longa do `.github/CODEOWNERS` (que a seção 15 do documento de visão reproduz), as regras `ask` e a trava. A trava continua, com o falso positivo do lado seguro aceito como está (achado R-52 da revisão geral de 12/2026; contorno: passar o texto por arquivo).
+
+## Adendo 3 de 20/12/2026 · Autonomia de merge na fase de construção
+
+- **Status:** pedido pelo revisor em 20/12/2026; em vigor desde o merge do pull request que o introduz (merge do revisor) **até o início do M10**. **Altera** o item 2 do adendo 2 durante esse período.
+
+### Contexto
+
+O revisor quer intervir o mínimo possível durante a construção: o agente faz tudo, e ele confere depois. Com o adendo 2, todo pull request com caminho crítico esperava o merge do revisor, e quase toda fatia do M0 toca algum (`crates/core/src/platform/`, `db/migrations/`, `policies/`, `.github/`). Isso fazia as fatias empilharem e gerava conflitos a cada merge. O risco a controlar continua sendo **erro**, não abuso (adendo 2).
+
+### Decisão
+
+1. **Até o início do M10**, o agente mescla também pull request que toca caminho crítico, por squash, quando **todas** estas condições valem:
+   - as quatro verificações obrigatórias do *ruleset* rodaram e estão verdes: `verificacao (make check)`, `segredos (gitleaks)`, `validador de pacotes (Windows)` e `perfil compose (make dev + make dev-teste)`;
+   - o subagente `revisor-seguranca` revisou o **commit atual** do pull request, não deixou achado bloqueante nem importante aberto e publicou no pull request o marcador `<!-- revisor-seguranca: aprovado <SHA> -->` com o SHA completo desse commit;
+   - se o pull request toca `db/` (migrações, allowlist, verificador), também o `revisor-rls`, com o marcador `<!-- revisor-rls: aprovado <SHA> -->`.
+
+   Commit novo invalida as aprovações: o portão compara o SHA do marcador com o do commit atual.
+2. **Portão (`.claude/hooks/portao_merge.py`).** Lê `.claude/governanca.json`: a chave `autonomia_merge_criticos`, as verificações obrigatórias e os revisores exigidos por caminho. Nega o merge quando falta verificação obrigatória, quando alguma não está verde ou quando falta aprovação do commit atual. Com o arquivo ausente ou ilegível, falha fechado e volta ao adendo 2.
+3. **`.github/CODEOWNERS`** continua a lista dos caminhos críticos e passa a incluir as travas da cadeia de verificação: `deny.toml`, `.cargo/`, `scripts/check.py`, `db/verificar_migracoes.py` e `crates/arch-tests/`.
+4. **Ruleset `proteger-main`:** passa a exigir as quatro verificações. Para isso, o `perfil compose` roda em todo pull request. Ajuste feito pelo agente, pela API, a pedido explícito do revisor (20/12/2026).
+5. **Conferência do revisor:** ao fim de cada dia de trabalho com merge, o agente escreve `docs/relatorios/AAAA-MM-DD.md` com os pull requests mesclados, os de caminho crítico em destaque. O revisor confere depois.
+6. **Fim da fase:** no início do M10, o agente abre o pull request que põe `autonomia_merge_criticos` em `false`. A partir daí, volta o adendo 2: revisão e merge humanos antes de caminho crítico entrar na `main`.
+7. Continuam valendo, sem mudança, as proibições do item 6 da decisão (push direto ou forçado, segredos, produção) e todas as verificações e ganchos.
+
+### Consequências
+
+- O merge de caminho crítico deixa de esperar o revisor durante a construção, e as fatias deixam de empilhar.
+- A revisão de cada mudança crítica passa a ser do subagente, antes do merge, e do revisor humano, depois, pelo relatório diário. Uma mudança crítica errada pode ficar na `main` até a conferência; a correção é um pull request novo, que passa pelas mesmas regras.
+- **Risco residual (o mesmo do adendo 1):** com uma só conta, o marcador é publicado pela mesma credencial que faz o merge. O portão impede o erro (merge sem revisão do commit atual), mas não distingue o subagente do agente principal. A regra de processo é que só o subagente revisor publica o marcador; o comentário fica visível no pull request para a conferência. A solução definitiva continua sendo a P-26.
+
+### Alternativas descartadas
+
+- Manter o adendo 2: atrasa a construção e empilha fatias.
+- Autonomia sem a revisão do subagente: tira a única barreira antes do merge.
+- Autonomia sem prazo: a fase de produção (M10 em diante) exige revisão humana antes do merge.
