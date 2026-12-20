@@ -23,9 +23,14 @@ impl SpiffeId {
     /// [`SpiffeError::Invalid`] se o texto não for uma identidade SPIFFE válida.
     pub fn parse(s: &str) -> Result<Self, SpiffeError> {
         let invalido = || SpiffeError::Invalid(s.to_owned());
+        // Limites da especificação SPIFFE: URI até 2048 bytes, domínio até 255.
+        if s.len() > 2048 {
+            return Err(invalido());
+        }
         let resto = s.strip_prefix("spiffe://").ok_or_else(invalido)?;
         let (dominio, caminho) = resto.split_once('/').ok_or_else(invalido)?;
         let dominio_ok = !dominio.is_empty()
+            && dominio.len() <= 255
             && dominio
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-._".contains(&b));
@@ -56,20 +61,24 @@ impl SpiffeId {
     /// # Errors
     ///
     /// [`SpiffeError::Certificate`] se o DER não for um certificado;
-    /// [`SpiffeError::Missing`] sem SAN URI `spiffe://`; [`SpiffeError::Multiple`] com
-    /// mais de um; [`SpiffeError::Invalid`] se o URI não for válido.
+    /// [`SpiffeError::Missing`] sem SAN URI; [`SpiffeError::Multiple`] com mais de um SAN
+    /// URI (de qualquer esquema); [`SpiffeError::Invalid`] se o único URI não for
+    /// `spiffe://` válido.
     pub fn from_certificate_der(der: &[u8]) -> Result<Self, SpiffeError> {
         let (_, cert) =
             X509Certificate::from_der(der).map_err(|e| SpiffeError::Certificate(e.to_string()))?;
         let san = cert
             .subject_alternative_name()
             .map_err(|e| SpiffeError::Certificate(e.to_string()))?;
+        // X509-SVID: exatamente um SAN URI, de qualquer esquema. Um certificado com
+        // `spiffe://…` e outro URI (ou dois `spiffe://`) é recusado, para que nenhuma
+        // ferramenta o leia de outro jeito.
         let uris: Vec<&str> = san.map_or_else(Vec::new, |ext| {
             ext.value
                 .general_names
                 .iter()
                 .filter_map(|n| match n {
-                    GeneralName::URI(u) if u.starts_with("spiffe://") => Some(*u),
+                    GeneralName::URI(u) => Some(*u),
                     _ => None,
                 })
                 .collect()
@@ -95,10 +104,10 @@ pub enum SpiffeError {
     #[error("identidade SPIFFE inválida: {0:?}")]
     Invalid(String),
     /// Certificado sem SAN URI `spiffe://`.
-    #[error("certificado sem identidade SPIFFE")]
+    #[error("certificado sem SAN URI (identidade SPIFFE)")]
     Missing,
     /// Certificado com mais de uma identidade SPIFFE.
-    #[error("certificado com mais de uma identidade SPIFFE")]
+    #[error("certificado com mais de um SAN URI")]
     Multiple,
     /// DER que não é certificado X.509.
     #[error("certificado ilegível: {0}")]

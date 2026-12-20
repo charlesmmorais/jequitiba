@@ -22,7 +22,9 @@ pub fn sha256(dados: &[u8]) -> Digest {
     }
 }
 
-/// HMAC-SHA-256 de `dados` com `chave` (assinatura de pedidos S3 `SigV4`, F08).
+/// HMAC-SHA-256 de `dados` com `chave` (assinatura de pedidos S3 `SigV4`, F08). O valor
+/// não identifica o algoritmo: não o grave como dado; para gravar, use [`sha256`] ou um
+/// tipo com `alg` (ADR 0044).
 #[must_use]
 pub fn hmac_sha256(chave: &[u8], dados: &[u8]) -> [u8; 32] {
     let k = hmac::Key::new(hmac::HMAC_SHA256, chave);

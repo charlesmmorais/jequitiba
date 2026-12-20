@@ -27,7 +27,7 @@ impl Pki {
             .expect("relógio")
             .as_nanos();
         let dir = std::env::temp_dir().join(format!("jequitiba-tls-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("temporário");
+        std::fs::create_dir(&dir).expect("temporário novo");
         let pki = Self { dir };
         pki.ca("ca");
         pki.ca("outra-ca");
@@ -79,13 +79,22 @@ impl Pki {
 
     /// Certificado de serviço com `spiffe://jequitiba.teste/<id>` e DNS `<nome>.teste`.
     fn servico(&self, nome: &str, spiffe: &str, ca: &str) -> Identity {
+        self.certificado(
+            nome,
+            &format!("URI:spiffe://jequitiba.teste/{spiffe},DNS:{nome}.teste"),
+            "serverAuth,clientAuth",
+            ca,
+        )
+    }
+
+    /// Certificado com SAN e EKU arbitrários (casos negativos).
+    fn certificado(&self, nome: &str, san: &str, eku: &str, ca: &str) -> Identity {
         let ext = self.dir.join(format!("{nome}.ext"));
         std::fs::write(
             &ext,
             format!(
                 "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n\
-                 extendedKeyUsage=serverAuth,clientAuth\n\
-                 subjectAltName=URI:spiffe://jequitiba.teste/{spiffe},DNS:{nome}.teste\n"
+                 extendedKeyUsage={eku}\nsubjectAltName={san}\n"
             ),
         )
         .expect("ext");
@@ -263,10 +272,7 @@ fn adr_0044_cliente_so_classico_e_recusado() {
         .join()
         .expect("thread")
         .expect_err("servidor deveria recusar");
-    assert!(
-        erro.to_lowercase().contains("group") || erro.contains("Handshake"),
-        "{erro}"
-    );
+    assert!(erro.contains("NoKxGroupsInCommon"), "{erro}");
 }
 
 #[test]
@@ -280,7 +286,11 @@ fn adr_0040_cliente_sem_certificado_e_recusado() {
     )
     .expect("cliente");
     assert!(cliente(&addr, cfg, "core.teste").is_err());
-    assert!(h.join().expect("thread").is_err());
+    let erro = h
+        .join()
+        .expect("thread")
+        .expect_err("servidor deveria recusar");
+    assert!(erro.contains("peer sent no certificates"), "{erro}");
 }
 
 #[test]
@@ -329,7 +339,11 @@ fn adr_0040_certificado_de_outra_ca_e_recusado() {
         )
         .is_err()
     );
-    assert!(h.join().expect("thread").is_err());
+    let erro = h
+        .join()
+        .expect("thread")
+        .expect_err("servidor deveria recusar");
+    assert!(erro.contains("UnknownIssuer"), "{erro}");
 }
 
 #[test]
@@ -342,4 +356,74 @@ fn adr_0040_lista_vazia_e_pem_invalido_sao_recusados() {
     assert!(roots_from_pem_file(&vazio).is_err());
     assert!(Identity::from_pem_files(&vazio, &vazio).is_err());
     let _: &Path = &pki.dir;
+}
+
+fn der(pki: &Pki, nome: &str) -> Vec<u8> {
+    let c = rustls_pki_types::pem::PemObject::pem_file_iter(pki.dir.join(format!("{nome}.crt")))
+        .expect("crt")
+        .next()
+        .expect("um certificado")
+        .expect("pem");
+    let d: rustls_pki_types::CertificateDer<'static> = c;
+    d.to_vec()
+}
+
+#[test]
+fn adr_0040_svid_exige_exatamente_um_san_uri_spiffe() {
+    use jequitiba_crypto::spiffe::SpiffeError;
+    let pki = Pki::new();
+    let casos = [
+        (
+            "dois",
+            "URI:spiffe://jequitiba.teste/a,URI:spiffe://jequitiba.teste/b",
+            "Multiple",
+        ),
+        ("so-dns", "DNS:so-dns.teste", "Missing"),
+        (
+            "misto",
+            "URI:spiffe://jequitiba.teste/envoy,URI:https://exemplo.teste/x",
+            "Multiple",
+        ),
+        ("maiusculo", "URI:SPIFFE://jequitiba.teste/core", "Invalid"),
+    ];
+    for (nome, san, esperado) in casos {
+        drop(pki.certificado(nome, san, "serverAuth,clientAuth", "ca"));
+        let r = SpiffeId::from_certificate_der(&der(&pki, nome));
+        let obtido = match &r {
+            Err(SpiffeError::Multiple) => "Multiple",
+            Err(SpiffeError::Missing) => "Missing",
+            Err(SpiffeError::Invalid(_)) => "Invalid",
+            _ => "outro",
+        };
+        assert_eq!(obtido, esperado, "{nome}: {r:?}");
+    }
+    drop(pki.servico("ok", "core", "ca"));
+    assert_eq!(
+        SpiffeId::from_certificate_der(&der(&pki, "ok")).map(|i| i.to_string()),
+        Ok("spiffe://jequitiba.teste/core".to_owned())
+    );
+}
+
+#[test]
+fn adr_0040_certificado_de_cliente_sem_eku_client_auth_e_recusado() {
+    let pki = Pki::new();
+    let (addr, h) = servidor(cfg_servidor(&pki, &["envoy"]));
+    let id_cliente = pki.certificado(
+        "envoy",
+        "URI:spiffe://jequitiba.teste/envoy,DNS:envoy.teste",
+        "serverAuth",
+        "ca",
+    );
+    let cfg = client_config(
+        Some(id_cliente),
+        roots_from_pem_file(&pki.ca_path()).expect("raízes"),
+        id("core"),
+    )
+    .expect("cliente");
+    assert!(cliente(&addr, cfg, "core.teste").is_err());
+    let erro = h
+        .join()
+        .expect("thread")
+        .expect_err("servidor deveria recusar");
+    assert!(erro.contains("client authentication"), "{erro}");
 }

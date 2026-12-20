@@ -105,6 +105,12 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 | P-44 | Leitura entre órgãos: a política da seção 11 usa `resource.accessLevel != "confidential"`, o que deixa passar qualquer nível desconhecido ou futuro (revisão de segurança da F07) | Lista do que pode passar: `["public", "restricted"].contains(resource.accessLevel)`; nível desconhecido não passa (teste com `"sigiloso"`, `"Confidential"` e vazio). Diverge do texto da seção 11: propor o ajuste na próxima revisão do documento ou tipar os níveis como enumeração no esquema | Aberta | Revisão do documento no relatório do M0 | Charles |
 | P-45 | Bloqueio A3: o trecho Cedar da seção 11 nega só `ai`, `mcp` e `extension`, mas a seção 11 (motor declarativo, item 2) e o ADR 0049 dizem que A3 só é aceito por canal humano (`ui` ou `mobile`); com a lista de proibidos, `api` (apps externos, *break-glass*) e canais futuros passariam | Lista dos permitidos: `forbid … when { !["ui", "mobile"].contains(context.actingVia) }`; teste nega A3 por `api`. Corrigir o trecho Cedar da seção 11 na próxima revisão do documento | Aberta | Revisão do documento no relatório do M0 | Charles |
 
+## Da F06a do M0 (20/12/2026)
+
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-46 | O cliente TLS interno (`crates/crypto::tls::client_config`) exige o nome DNS do servidor (webpki) **e** a identidade SPIFFE esperada. SVIDs do SPIRE costumam ter só o SAN URI, sem DNS | Exigir os dois (mais restritivo). No `compose`, a CA de desenvolvimento emite os dois. Antes da F12 (SPIRE no `kind`), decidir entre emitir SVID com SAN DNS (`dns_names` no registro do SPIRE) ou validar só o SPIFFE, com ADR se mudar | Aberta | Antes da F12 | Charles |
+
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.

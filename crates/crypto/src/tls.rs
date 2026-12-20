@@ -6,6 +6,8 @@
 //! - mTLS com identidade SPIFFE: o verificador do webpki confere a cadeia, e uma camada
 //!   a mais exige que o ID SPIFFE do outro lado esteja numa lista fechada. O mesmo código
 //!   serve à CA de desenvolvimento do `compose` e ao SPIRE do `kind` (ADR 0040).
+//! - O cliente confere também o nome DNS do servidor (webpki). SVID do SPIRE sem SAN DNS
+//!   falharia: decidir antes da F12 (P-46).
 //! - Certificados de autenticação continuam clássicos (ECDSA P-256), como o ADR 0044 prevê
 //!   até haver ML-DSA na PKI web.
 
@@ -32,9 +34,19 @@ pub const KX_GROUP: &str = "X25519MLKEM768";
 /// Provedor criptográfico do TLS interno: aws-lc-rs, só `X25519MLKEM768`.
 #[must_use]
 pub fn provider() -> Arc<CryptoProvider> {
+    let base = aws_lc_rs::default_provider();
+    // Defesa em profundidade: só suítes de TLS 1.3, mesmo que alguma dependência ligue a
+    // feature `tls12` do rustls.
+    let cipher_suites = base
+        .cipher_suites
+        .iter()
+        .copied()
+        .filter(|s| s.version() == &rustls::version::TLS13)
+        .collect();
     Arc::new(CryptoProvider {
         kx_groups: vec![aws_lc_rs::kx_group::X25519MLKEM768],
-        ..aws_lc_rs::default_provider()
+        cipher_suites,
+        ..base
     })
 }
 
