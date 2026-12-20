@@ -8,6 +8,10 @@
 #
 # Uso: gerar-pki.sh [--forcar]. Sem --forcar, só regera o que faltar ou vencer em
 # menos de 1 dia. A chave da CA nunca vai para imagem nem para o repositório.
+#
+# Sem nameConstraints na CA: com qualquer restrição de nome (URI, DNS ou IP), o
+# BoringSSL do Envoy 1.40 recusou a cadeia (CERTIFICATE_VERIFY_FAILED), embora o
+# OpenSSL 3.5 a aceite. Ver P-37 em docs/perguntas.md.
 set -euo pipefail
 
 DOMINIO="${JEQUITIBA_TRUST_DOMAIN:-jequitiba.local}"
@@ -27,7 +31,6 @@ if [[ "$FORCAR" == "--forcar" ]] || ! valido "$DIR/ca.crt"; then
     -subj "/O=Jequitiba (desenvolvimento)/CN=CA de desenvolvimento ${DOMINIO}" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" \
-    -addext "nameConstraints=critical,permitted;URI:${DOMINIO},permitted;DNS:localhost,permitted;IP:127.0.0.0/255.0.0.0,permitted;DNS:jequitiba.internal" \
     -out "$DIR/ca.crt"
   FORCAR="--forcar"
 fi

@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "jequitiba-core-dev",
+      "credentials": [
+        { "accessKey": "jequitiba-core-dev", "secretKey": "segredo-dev-somente-local" }
+      ],
+      "actions": ["Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

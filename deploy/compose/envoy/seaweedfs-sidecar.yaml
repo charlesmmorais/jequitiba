@@ -1,0 +1,47 @@
+# Envoy ao lado do gateway S3 do SeaweedFS (mesmo padrão do ADR 0045): o Go do
+# SeaweedFS não permite restringir os grupos de troca de chaves, então o TLS 1.3
+# só híbrido (ADR 0044, item 11) é feito aqui; o S3 escuta só em localhost.
+static_resources:
+  listeners:
+    - name: s3_tls
+      address: { socket_address: { address: 0.0.0.0, port_value: 8333 } }
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  ecdh_curves: ["X25519MLKEM768"]
+                tls_certificates:
+                  - certificate_chain: { filename: /pki/seaweedfs.crt }
+                    private_key: { filename: /pki/seaweedfs.key }
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: s3
+                use_remote_address: false
+                xff_num_trusted_hops: 0
+                route_config:
+                  virtual_hosts:
+                    - name: s3
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: s3_local }
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: s3_local
+      type: STATIC
+      load_assignment:
+        cluster_name: s3_local
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: 127.0.0.1, port_value: 8334 } } }
+admin:
+  address: { socket_address: { address: 127.0.0.1, port_value: 9901 } }

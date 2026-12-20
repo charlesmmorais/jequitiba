@@ -1,0 +1,130 @@
+{
+  "realm": "jequitiba",
+  "enabled": true,
+  "displayName": "Jequitibá (desenvolvimento)",
+  "sslRequired": "all",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "accessTokenLifespan": 300,
+  "bruteForceProtected": true,
+  "groups": [
+    {
+      "name": "orgao-ficticio-a",
+      "path": "/orgao-ficticio-a",
+      "attributes": {
+        "tenant_id": [
+          "01940000-0000-7000-8000-00000000000a"
+        ]
+      }
+    },
+    {
+      "name": "orgao-ficticio-b",
+      "path": "/orgao-ficticio-b",
+      "attributes": {
+        "tenant_id": [
+          "01940000-0000-7000-8000-00000000000b"
+        ]
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "ana.ficticia",
+      "enabled": true,
+      "firstName": "Ana",
+      "lastName": "Fictícia",
+      "email": "ana.ficticia@orgao-a.invalid",
+      "emailVerified": true,
+      "groups": [
+        "/orgao-ficticio-a"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "senha-dev-ana",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bruno.ficticio",
+      "enabled": true,
+      "firstName": "Bruno",
+      "lastName": "Fictício",
+      "email": "bruno.ficticio@orgao-b.invalid",
+      "emailVerified": true,
+      "groups": [
+        "/orgao-ficticio-b"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "senha-dev-bruno",
+          "temporary": false
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "jequitiba-web",
+      "name": "Jequitibá web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "https://localhost:8443/*"
+      ],
+      "webOrigins": [
+        "https://localhost:8443"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "multivalued": "false",
+            "aggregate.attrs": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "jequitiba-teste-dev",
+      "name": "Testes de fumaça do make dev (só desenvolvimento)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "multivalued": "false",
+            "aggregate.attrs": "false"
+          }
+        }
+      ]
+    }
+  ]
+}
