@@ -256,6 +256,44 @@ class TestConsultaRest(unittest.TestCase):
         self.assertEqual(_avaliar("gh pr merge 7 --squash", consultar)[0], "deny")
 
 
+class TestMergePelaApi(unittest.TestCase):
+    """Merge por `gh api -X PUT …/pulls/<n>/merge` segue as mesmas regras do `gh pr merge`."""
+
+    OK = "gh api -X PUT repos/dono/repo/pulls/7/merge -f merge_method=squash"
+
+    def test_squash_sem_caminho_critico_e_verde_permitido(self):
+        visto = {}
+
+        def consultar(n, r=None):
+            visto.update(numero=n, repo=r)
+            return _pr(["docs/marcos/M0.md"])(n, r)
+
+        self.assertEqual(_avaliar(self.OK, consultar)[0], "allow")
+        self.assertEqual(visto, {"numero": "7", "repo": "dono/repo"})
+
+    def test_caminho_critico_ou_verificacao_ruim_negado(self):
+        self.assertEqual(_avaliar(self.OK, _pr(["policies/a.cedar"]))[0], "deny")
+        ruim = [{"name": "ci", "status": "COMPLETED", "conclusion": "FAILURE"}]
+        self.assertEqual(_avaliar(self.OK, _pr(["README.md"], verificacoes=ruim))[0], "deny")
+
+    def test_forma_errada_negada(self):
+        for cmd in [
+            "gh api -X PUT repos/dono/repo/pulls/7/merge",
+            "gh api -X PUT repos/dono/repo/pulls/7/merge -f merge_method=merge",
+            "gh api -X PUT repos/dono/repo/pulls/7/merge -f merge_method=rebase",
+            "gh api -X PUT repos/dono/repo/pulls/7/merge -f merge_method=squash -f merge_method=merge",
+            "gh api repos/dono/repo/pulls/7/merge -f merge_method=squash",
+            "gh api -X PUT repos/dono/repo/pulls/x/merge -f merge_method=squash",
+            "gh api -X PUT repos/dono/repo/pulls/7/merge -f merge_method=squash --input arq.json",
+            "gh api -X PUT repos/dono/repo/pulls/7/ccr/auto_merge -f merge_method=squash",
+        ]:
+            self.assertEqual(_avaliar(cmd, _pr(["README.md"]))[0], "deny", cmd)
+
+    def test_leitura_do_pull_request_nao_e_merge(self):
+        for cmd in ["gh api repos/dono/repo/pulls/7", "gh api repos/dono/repo/pulls/7/files"]:
+            self.assertEqual(_avaliar(cmd)[0], "allow", cmd)
+
+
 class TestSaidaDoGancho(unittest.TestCase):
     def _rodar(self, script, evento):
         return subprocess.run([sys.executable, str(GANCHOS / script)], input=json.dumps(evento),
