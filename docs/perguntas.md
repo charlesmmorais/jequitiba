@@ -111,6 +111,15 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 | --- | --- | --- | --- | --- | --- |
 | P-46 | O cliente TLS interno (`crates/crypto::tls::client_config`) exige o nome DNS do servidor (webpki) **e** a identidade SPIFFE esperada. SVIDs do SPIRE costumam ter só o SAN URI, sem DNS | Exigir os dois (mais restritivo). No `compose`, a CA de desenvolvimento emite os dois. Antes da F12 (SPIRE no `kind`), decidir entre emitir SVID com SAN DNS (`dns_names` no registro do SPIRE) ou validar só o SPIFFE, com ADR se mudar | Aberta | Antes da F12 | Charles |
 
+## Da proposta v0.9.8 (21/12/2026)
+
+Detalhe em `docs/propostas/v0.9.8.md` e no ADR 0051.
+
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-47 | Publicar configuração é ato A3 (efeito de permissão ou de aprovação)? | Sim, para todo parâmetro: `configuration.publish` entra no `forbid` A3 (só canal humano, `ui` ou `mobile`) no M1 | Aberta | Antes do plano do M1 | Charles |
+| P-48 | Prazo para a configuração publicada valer em todas as réplicas (RNF-33) | 60 s, com invalidação por evento e TTL curto como rede de segurança | Aberta | Antes do plano do M1 | Charles |
+
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.
