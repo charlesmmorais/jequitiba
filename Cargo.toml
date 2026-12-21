@@ -11,6 +11,11 @@ publish = false
 
 [workspace.dependencies]
 thiserror = "=2.0.21"
+# F06a (V-76): TLS só pelo provedor aws-lc-rs (ADR 0044, V-36); nada de ring.
+rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
+aws-lc-rs = { version = "=1.20.0", default-features = false, features = ["aws-lc-sys"] }
+rustls-pki-types = { version = "=1.16.0", features = ["std"] }
+x509-parser = { version = "=0.18.1", default-features = false }
 # F05 (V-73). sqlx sem `tls-rustls` (puxa ring): o TLS do banco entra na F06 pelo
 # crates/crypto com aws-lc-rs (ADR 0044).
 sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "postgres"] }

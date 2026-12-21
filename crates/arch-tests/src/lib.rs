@@ -131,6 +131,8 @@ pub const CRYPTO_CRATE_ALLOWED: &[&str] = &[
     "rustls",
     "rustls-pki-types",
     "zeroize",
+    // Leitura do ID SPIFFE no SAN URI do certificado (F06a; ADR 0040).
+    "x509-parser",
 ];
 
 /// Diz se o nome de crate (com hífen ou sublinhado) é biblioteca criptográfica.
