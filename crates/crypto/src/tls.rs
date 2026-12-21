@@ -312,3 +312,24 @@ pub enum TlsError {
     #[error("SPIFFE: {0}")]
     Spiffe(String),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{KX_GROUP, provider};
+
+    #[test]
+    fn adr_0044_provedor_so_tls13_e_so_o_grupo_hibrido() {
+        let p = provider();
+        assert_ne!(p.cipher_suites.len(), 0);
+        for s in &p.cipher_suites {
+            assert_eq!(s.version(), &rustls::version::TLS13, "{:?}", s.suite());
+        }
+        let grupos: Vec<String> = p
+            .kx_groups
+            .iter()
+            .map(|g| format!("{:?}", g.name()))
+            .collect();
+        assert_eq!(grupos.len(), 1);
+        assert!(grupos[0].contains(KX_GROUP), "{grupos:?}");
+    }
+}

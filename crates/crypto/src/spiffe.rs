@@ -22,7 +22,8 @@ impl SpiffeId {
     ///
     /// [`SpiffeError::Invalid`] se o texto não for uma identidade SPIFFE válida.
     pub fn parse(s: &str) -> Result<Self, SpiffeError> {
-        let invalido = || SpiffeError::Invalid(s.to_owned());
+        // O texto recusado vai no erro (e pode chegar a log): no máximo 256 bytes.
+        let invalido = || SpiffeError::Invalid(truncar(s, 256));
         // Limites da especificação SPIFFE: URI até 2048 bytes, domínio até 255.
         if s.len() > 2048 {
             return Err(invalido());
@@ -30,6 +31,7 @@ impl SpiffeId {
         let resto = s.strip_prefix("spiffe://").ok_or_else(invalido)?;
         let (dominio, caminho) = resto.split_once('/').ok_or_else(invalido)?;
         let dominio_ok = !dominio.is_empty()
+            && !dominio.bytes().all(|b| b == b'.')
             && dominio.len() <= 255
             && dominio
                 .bytes()
@@ -91,6 +93,18 @@ impl SpiffeId {
     }
 }
 
+/// Corta `s` em no máximo `max` bytes, sem partir caractere UTF-8.
+fn truncar(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_owned();
+    }
+    let mut fim = max;
+    while !s.is_char_boundary(fim) {
+        fim -= 1;
+    }
+    format!("{}…", &s[..fim])
+}
+
 impl fmt::Display for SpiffeId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
@@ -136,6 +150,8 @@ mod tests {
             "spiffe://jequitiba.local/envoy?x=1",
             "spiffe://jequitiba.local/env oy",
             "spiffe:///envoy",
+            "spiffe://./envoy",
+            "spiffe://../envoy",
         ] {
             assert_eq!(
                 SpiffeId::parse(ruim),
@@ -143,5 +159,14 @@ mod tests {
                 "{ruim:?}"
             );
         }
+    }
+
+    #[test]
+    fn adr_0040_texto_recusado_e_truncado_no_erro() {
+        let longo = format!("spiffe://td/{}", "a".repeat(3000));
+        let Err(SpiffeError::Invalid(texto)) = SpiffeId::parse(&longo) else {
+            panic!("deveria recusar URI acima de 2048 bytes");
+        };
+        assert!(texto.len() <= 256 + '…'.len_utf8(), "{}", texto.len());
     }
 }

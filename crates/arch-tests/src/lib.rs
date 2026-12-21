@@ -90,6 +90,8 @@ pub const CRYPTO_CRATES: &[&str] = &[
     "pkcs12",
     "x509-cert",
     "x509-parser",
+    "der-parser",
+    "asn1-rs",
     "rcgen",
     "spki",
     "der",
