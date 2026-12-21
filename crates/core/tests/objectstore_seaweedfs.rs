@@ -227,7 +227,8 @@ impl SeaweedDescartavel {
         let inicio = Instant::now();
         loop {
             match admin.create_bucket_with_object_lock().await {
-                Ok(()) => break,
+                // 409: uma tentativa anterior criou o bucket, mas a resposta se perdeu.
+                Ok(()) | Err(ObjectStoreError::Backend { status: 409, .. }) => break,
                 Err(e) => {
                     assert!(
                         inicio.elapsed() < Duration::from_secs(120),
