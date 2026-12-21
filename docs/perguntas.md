@@ -111,6 +111,12 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 | --- | --- | --- | --- | --- | --- |
 | P-46 | O cliente TLS interno (`crates/crypto::tls::client_config`) exige o nome DNS do servidor (webpki) **e** a identidade SPIFFE esperada. SVIDs do SPIRE costumam ter só o SAN URI, sem DNS | Exigir os dois (mais restritivo). No `compose`, a CA de desenvolvimento emite os dois. Antes da F12 (SPIRE no `kind`), decidir entre emitir SVID com SAN DNS (`dns_names` no registro do SPIRE) ou validar só o SPIFFE, com ADR se mudar | Aberta | Antes da F12 | Charles |
 
+## Da F06b do M0 (21/12/2026)
+
+| ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
+| --- | --- | --- | --- | --- | --- |
+| P-49 | Algoritmo de assinatura dos tokens do Keycloak na lista fechada do crate `crypto` (ADR 0044 não o nomeia) | Só **RS256** (padrão do Keycloak), com finalidade própria (`TokenSignature`, só verificação); qualquer outro `alg`, inclusive `none`, `HS256`, `PS256` e `ES256`, é recusado antes da verificação. Mudança para PS256 ou ES256 exige trocar a chave do realm e a lista | Aberta | Antes da F06b, parte 2 (borda) | Charles |
+
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.
@@ -118,3 +124,4 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 - S-3: ADRs 0001–0039 transcrevem a seção 10 sem mudar decisões; os arquivos dos ADRs alterados por ADRs posteriores (0026, 0031, 0036, 0037) nascem com a linha "Alterado pelo ADR NNNN".
 - S-4: `audit_ledger` particionado por mês de `at`.
 - S-5: pipeline no GitHub Actions (V-16); imagens no `ghcr.io` (P-14, respondida).
+- S-6: até a tabela de pessoas do M1, `person_id` do `RequestContext` é o `sub` do Keycloak (UUID do usuário no realm).

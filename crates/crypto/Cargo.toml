@@ -12,6 +12,7 @@ rustls.workspace = true
 aws-lc-rs.workspace = true
 rustls-pki-types.workspace = true
 x509-parser.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

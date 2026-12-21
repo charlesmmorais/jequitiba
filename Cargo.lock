@@ -968,6 +968,7 @@ dependencies = [
  "aws-lc-rs",
  "rustls",
  "rustls-pki-types",
+ "serde_json",
  "thiserror",
  "x509-parser",
 ]
