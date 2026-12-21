@@ -299,6 +299,61 @@ impl ServerCertVerifier for SpiffeServerVerifier {
     }
 }
 
+/// Conexão TLS de cliente pronta para uso (TLS 1.3, só `X25519MLKEM768`).
+pub type ClientStream = tokio_rustls::client::TlsStream<tokio::net::TcpStream>;
+
+/// Cliente TLS interno: abre conexões com a configuração de [`client_config`]. Quem
+/// chama não vê o rustls (ADR 0044: TLS só pelo `crates/crypto`).
+#[derive(Clone)]
+pub struct Connector {
+    inner: tokio_rustls::TlsConnector,
+}
+
+impl Connector {
+    /// Cliente que confere a cadeia, o nome DNS e a identidade SPIFFE `expected_server`;
+    /// com `identity`, apresenta certificado (mTLS).
+    ///
+    /// # Errors
+    ///
+    /// [`TlsError::Config`] se a configuração for recusada pelo rustls.
+    pub fn new(
+        identity: Option<Identity>,
+        roots: Arc<RootCertStore>,
+        expected_server: SpiffeId,
+    ) -> Result<Self, TlsError> {
+        let cfg = client_config(identity, roots, expected_server)?;
+        Ok(Self {
+            inner: tokio_rustls::TlsConnector::from(cfg),
+        })
+    }
+
+    /// Abre TCP com `host:port` e faz o *handshake*, conferindo o certificado contra
+    /// `server_name` (nome DNS).
+    ///
+    /// # Errors
+    ///
+    /// [`TlsError::Config`] para nome inválido; [`TlsError::Connect`] para falha de rede
+    /// ou de *handshake* (inclusive servidor sem o grupo híbrido).
+    pub async fn connect(
+        &self,
+        host: &str,
+        port: u16,
+        server_name: &str,
+    ) -> Result<ClientStream, TlsError> {
+        let name = ServerName::try_from(server_name.to_owned())
+            .map_err(|e| TlsError::Config(format!("nome do servidor: {e}")))?;
+        let tcp = tokio::net::TcpStream::connect((host, port))
+            .await
+            .map_err(|e| TlsError::Connect(e.to_string()))?;
+        tcp.set_nodelay(true)
+            .map_err(|e| TlsError::Connect(e.to_string()))?;
+        self.inner
+            .connect(name, tcp)
+            .await
+            .map_err(|e| TlsError::Connect(e.to_string()))
+    }
+}
+
 /// Erro de configuração TLS.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TlsError {
@@ -311,6 +366,9 @@ pub enum TlsError {
     /// Identidade SPIFFE ausente ou inválida.
     #[error("SPIFFE: {0}")]
     Spiffe(String),
+    /// Conexão ou *handshake* recusados.
+    #[error("conexão TLS: {0}")]
+    Connect(String),
 }
 
 #[cfg(test)]

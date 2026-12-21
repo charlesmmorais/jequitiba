@@ -117,6 +117,13 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 | --- | --- | --- | --- | --- | --- |
 | P-49 | Algoritmo de assinatura dos tokens do Keycloak na lista fechada do crate `crypto` (ADR 0044 não o nomeia) | Só **RS256** (padrão do Keycloak), com finalidade própria (`TokenSignature`, só verificação); qualquer outro `alg`, inclusive `none`, `HS256`, `PS256` e `ES256`, é recusado antes da verificação. Mudança para PS256 ou ES256 exige trocar a chave do realm e a lista | Aberta | Antes da F06b, parte 2 (borda) | Charles |
 
+## Da F08 do M0 (21/12/2026)
+
+| # | Pergunta | Opção conservadora em vigor | Situação | Prazo | Quem responde |
+| --- | --- | --- | --- | --- | --- |
+| P-50 | Quem cria o bucket com versionamento e Object Lock no `compose` e nas implantações | Provisionamento com credencial administrativa separada, fora da aplicação (`S3ObjectStore::create_bucket_with_object_lock`, chamado só pelo preparo do ambiente). A credencial da aplicação tem só as permissões de Object Lock e **não** tem `Admin` nem `BypassGovernanceRetention` (o teste prova que ela não cria bucket). No `compose`, o bucket entra quando o `core` subir no perfil (F09/F10) | Aberta | F10 | Charles |
+| P-51 | Modo *governance* do Object Lock na porta `ObjectStore` | A porta só oferece COMPLIANCE: o *governance* aceita *bypass* e não serve a documento arquivístico (ADR 0026, item 8). Se algum caso pedir *governance* (por exemplo, rascunho), entra por ADR | Aberta | M2 | Charles |
+
 ## Suposições em vigor (M0)
 
 - S-1: *claim* `tenant_id` no JWT, um tenant por token.

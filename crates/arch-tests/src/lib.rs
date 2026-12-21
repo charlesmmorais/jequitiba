@@ -137,6 +137,9 @@ pub const CRYPTO_CRATE_ALLOWED: &[&str] = &[
     "x509-parser",
     // JWKS e claims do JWT (F06b; ADR 0001).
     "serde_json",
+    // Conexão TLS de cliente sobre TCP (F08: adaptador S3; ADR 0044).
+    "tokio",
+    "tokio-rustls",
 ];
 
 /// Diz se o nome de crate (com hífen ou sublinhado) é biblioteca criptográfica.
