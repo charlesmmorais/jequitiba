@@ -8,6 +8,8 @@
 pub use crate::platform::app::authz::{
     Authorizer, AuthzError, Decision, Denial, DenialSink, Resource, ResourceKind,
 };
+/// Identidade a partir do JWT validado (seção 11; ADR 0001).
+pub use crate::platform::app::identity::{IdentityError, context_from_claims};
 /// Contexto de requisição e seus identificadores (seção 11, item 2).
 pub use crate::platform::domain::request_context::{
     ActingVia, ContextError, Id128, PersonId, RequestContext, TenantId,

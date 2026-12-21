@@ -17,6 +17,7 @@
 #![deny(missing_docs)]
 
 pub mod digest;
+pub mod jwt;
 pub mod spiffe;
 pub mod tls;
 
@@ -33,6 +34,9 @@ pub enum Purpose {
     KeyExchange,
     /// Assinatura própria da plataforma (ADR 0044, decisão 3).
     Signature,
+    /// Verificação de assinatura de token de identidade emitido pelo Keycloak (ADR 0001;
+    /// P-49). Só verificação: a plataforma não assina tokens.
+    TokenSignature,
 }
 
 /// Algoritmos aceitos pelo Jequitibá. A lista é fechada: acrescentar um algoritmo
@@ -51,15 +55,18 @@ pub enum Algorithm {
     X25519MlKem768,
     /// ML-DSA-65 (FIPS 204), parte pós-quântica da assinatura híbrida (ADR 0044, decisão 3).
     MlDsa65,
+    /// RS256 (RSASSA-PKCS1-v1_5 com SHA-256), só para verificar JWT do Keycloak (P-49).
+    Rs256,
 }
 
 impl Algorithm {
     /// Todos os algoritmos da lista fechada.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Sha256,
         Self::Aes256Gcm,
         Self::X25519MlKem768,
         Self::MlDsa65,
+        Self::Rs256,
     ];
 
     /// Identificador gravado junto do dado. A comparação é exata (sem normalizar
@@ -71,6 +78,7 @@ impl Algorithm {
             Self::Aes256Gcm => "aes-256-gcm",
             Self::X25519MlKem768 => "X25519MLKEM768",
             Self::MlDsa65 => "ml-dsa-65",
+            Self::Rs256 => "RS256",
         }
     }
 
@@ -82,6 +90,7 @@ impl Algorithm {
             Self::Aes256Gcm => Purpose::Aead,
             Self::X25519MlKem768 => Purpose::KeyExchange,
             Self::MlDsa65 => Purpose::Signature,
+            Self::Rs256 => Purpose::TokenSignature,
         }
     }
 

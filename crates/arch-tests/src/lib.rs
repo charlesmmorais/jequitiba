@@ -135,6 +135,8 @@ pub const CRYPTO_CRATE_ALLOWED: &[&str] = &[
     "zeroize",
     // Leitura do ID SPIFFE no SAN URI do certificado (F06a; ADR 0040).
     "x509-parser",
+    // JWKS e claims do JWT (F06b; ADR 0001).
+    "serde_json",
 ];
 
 /// Diz se o nome de crate (com hífen ou sublinhado) é biblioteca criptográfica.
@@ -817,7 +819,12 @@ pub fn check_crypto_crate_allowlist(
 ) -> Vec<String> {
     cargo_dependencies(toml, renames)
         .into_iter()
-        .filter(|d| !CRYPTO_CRATE_ALLOWED.contains(&d.replace('_', "-").as_str()))
+        .filter(|d| {
+            let d = d.replace('_', "-");
+            !CRYPTO_CRATE_ALLOWED
+                .iter()
+                .any(|a| a.replace('_', "-") == d)
+        })
         .map(|d| {
             format!(
                 "{file}: `crates/crypto` depende de `{d}`, fora da lista de permissão (ADR 0044)"
@@ -1062,7 +1069,7 @@ aws-lc-rs = "1"
     fn adr_0044_crates_crypto_so_com_dependencias_permitidas() {
         assert_no_errors(&check_crypto_crate_allowlist(
             "crates/crypto/Cargo.toml",
-            "[dependencies]\nthiserror.workspace = true\naws-lc-rs = \"1\"\n",
+            "[dependencies]\nthiserror.workspace = true\naws-lc-rs = \"1\"\nserde_json.workspace = true\n",
             &[],
         ));
         assert_eq!(
