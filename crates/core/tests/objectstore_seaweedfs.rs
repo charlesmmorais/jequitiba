@@ -334,6 +334,13 @@ async fn adr_0024_integridade_identidade_e_permissoes() {
         Err(ObjectStoreError::Denied(_))
     ));
     assert!(loja.get(&k, &travado.version).await.is_ok());
+    // Controle positivo: a mesma credencial apaga versão sem retenção (a recusa acima
+    // não vem de falta da permissão de exclusão).
+    let livre = loja.put(&k, b"livre", None).await.unwrap();
+    com_bypass
+        .delete_version(&k, &livre.version, false)
+        .await
+        .expect("credencial com bypass apaga versão sem retenção");
 
     // A credencial da aplicação não cria bucket nem usa bypass.
     let app_bucket = sw.loja(APP, "criado-pela-app", SPIFFE_S3);

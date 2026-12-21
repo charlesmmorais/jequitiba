@@ -5,9 +5,8 @@
 
 use std::time::Duration;
 
-use http_body_util::{BodyExt, Full, Limited};
+use http_body_util::Full;
 use hyper::body::Bytes;
-use hyper_util::rt::TokioIo;
 use jequitiba_crypto::Algorithm;
 use jequitiba_crypto::digest::sha256;
 use jequitiba_crypto::tls::Connector;
@@ -23,6 +22,7 @@ use crate::platform::domain::object_store::{
     ContentHash, ObjectContent, ObjectKey, ObjectStore, ObjectStoreError, Retention, RetentionMode,
     StoredObject, UtcTime, VersionId,
 };
+use crate::platform::infra::https;
 
 /// Cabeçalho de metadado com o identificador do algoritmo do hash (ADR 0042).
 pub const META_HASH_ALG: &str = "x-amz-meta-hash-alg";
@@ -52,34 +52,7 @@ pub struct S3Config {
     pub timeout: Duration,
 }
 
-/// Resposta HTTP já lida.
-#[derive(Debug)]
-pub struct HttpResponse {
-    /// Código HTTP.
-    pub status: u16,
-    headers: Vec<(String, String)>,
-    /// Corpo.
-    pub body: Vec<u8>,
-}
-
-impl HttpResponse {
-    /// Primeiro valor do cabeçalho (nome sem distinção de caixa).
-    #[must_use]
-    pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    }
-}
-
-struct AbortaAoSair<T>(tokio::task::JoinHandle<T>);
-
-impl<T> Drop for AbortaAoSair<T> {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
-}
+pub use crate::platform::infra::https::HttpResponse;
 
 /// Adaptador S3.
 #[derive(Clone)]
@@ -260,41 +233,19 @@ impl S3ObjectStore {
         &self,
         req: hyper::Request<Full<Bytes>>,
     ) -> Result<HttpResponse, ObjectStoreError> {
-        let t = |e: &dyn std::fmt::Display| ObjectStoreError::Transport(e.to_string());
-        let fut = async {
-            let stream = self
-                .tls
-                .connect(&self.cfg.host, self.cfg.port, &self.cfg.server_name)
-                .await
-                .map_err(|e| t(&e))?;
-            let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
-                .await
-                .map_err(|e| t(&e))?;
-            // Aborta a tarefa da conexão em qualquer saída, inclusive no tempo esgotado.
-            let _conexao = AbortaAoSair(tokio::spawn(conn));
-            let resp = sender.send_request(req).await.map_err(|e| t(&e))?;
-            let status = resp.status().as_u16();
-            let headers = resp
-                .headers()
-                .iter()
-                .filter_map(|(k, v)| Some((k.as_str().to_owned(), v.to_str().ok()?.to_owned())))
-                .collect();
-            let body = Limited::new(resp.into_body(), self.cfg.max_response_bytes)
-                .collect()
-                .await
-                .map_err(|e| t(&e))?
-                .to_bytes()
-                .to_vec();
-            drop(sender);
-            Ok(HttpResponse {
-                status,
-                headers,
-                body,
-            })
-        };
-        tokio::time::timeout(self.cfg.timeout, fut)
-            .await
-            .map_err(|_| ObjectStoreError::Transport("tempo esgotado".into()))?
+        https::send(
+            &self.tls,
+            &https::Target {
+                host: &self.cfg.host,
+                port: self.cfg.port,
+                server_name: &self.cfg.server_name,
+            },
+            req,
+            self.cfg.max_response_bytes,
+            self.cfg.timeout,
+        )
+        .await
+        .map_err(ObjectStoreError::Transport)
     }
 
     fn version_query(version: &VersionId, sub: Option<&str>) -> Vec<(String, String)> {

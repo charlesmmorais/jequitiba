@@ -1,6 +1,7 @@
 //! Identidade a partir do JWT validado (seção 11, itens 1 e 2; ADR 0001; F06b).
 //!
-//! As *claims* chegam já verificadas por `jequitiba_crypto::jwt::verify`. Daqui sai o
+//! As *claims* chegam já verificadas por `jequitiba_crypto::jwt::verify`: o tipo
+//! [`VerifiedClaims`] só sai de lá. Daqui sai o
 //! [`RequestContext`] imutável. O órgão vem **só** da claim `tenant_id` (S-1), nunca de
 //! cabeçalho. Sem órgão, pessoa ou sessão válidos, a requisição é recusada com `401`. O
 //! canal (`acting_via`) é decidido pela porta de entrada (web, API, MCP), nunca pelo
@@ -9,7 +10,7 @@
 //! Suposição S-6 (`docs/perguntas.md`): até a tabela de pessoas do M1, `person_id` é o
 //! `sub` do Keycloak (UUID do usuário no realm).
 
-use serde_json::{Map, Value};
+use jequitiba_crypto::jwt::VerifiedClaims;
 
 use crate::platform::domain::request_context::{
     ActingVia, ContextError, PersonId, RequestContext, TenantId,
@@ -22,15 +23,10 @@ use crate::platform::domain::request_context::{
 /// [`IdentityError::Unauthorized`] se faltar `tenant_id`, `sub` ou `sid`, ou se algum
 /// deles for inválido; a borda responde `401` sem detalhar o motivo.
 pub fn context_from_claims(
-    claims: &Map<String, Value>,
+    claims: &VerifiedClaims,
     acting_via: ActingVia,
 ) -> Result<RequestContext, IdentityError> {
-    let texto = |c: &'static str| {
-        claims
-            .get(c)
-            .and_then(Value::as_str)
-            .ok_or(IdentityError::Unauthorized(c))
-    };
+    let texto = |c: &'static str| claims.str(c).ok_or(IdentityError::Unauthorized(c));
     let tenant: TenantId = texto("tenant_id")?
         .parse()
         .map_err(|_: ContextError| IdentityError::Unauthorized("tenant_id"))?;
@@ -53,13 +49,14 @@ pub enum IdentityError {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Map, Value, json};
+    use jequitiba_crypto::jwt::VerifiedClaims;
+    use serde_json::{Value, json};
 
     use super::{IdentityError, context_from_claims};
     use crate::platform::domain::request_context::ActingVia;
 
-    fn claims(v: &Value) -> Map<String, Value> {
-        v.as_object().expect("objeto").clone()
+    fn claims(v: &Value) -> VerifiedClaims {
+        VerifiedClaims::for_tests(v.as_object().expect("objeto").clone())
     }
 
     fn base() -> Value {

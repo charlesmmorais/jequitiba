@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 jequitiba-crypto.workspace = true
+axum.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 http-body-util.workspace = true
@@ -18,8 +19,10 @@ sqlx.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-# Liga o teste de contrato da porta ObjectStore só nos testes (feature `contrato`).
+# Liga o teste de contrato da porta ObjectStore só nos testes (feature `contrato`) e o
+# construtor de VerifiedClaims para testes (feature `teste` do crypto).
 jequitiba-core = { path = ".", features = ["contrato"] }
+jequitiba-crypto = { workspace = true, features = ["teste"] }
 
 [features]
 # Operações de teste do contrato ObjectStore (seção 3.1 do M0); nunca no build normal.

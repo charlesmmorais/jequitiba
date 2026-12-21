@@ -140,6 +140,52 @@ pub fn server_config(
     Ok(Arc::new(cfg))
 }
 
+/// Conexão TLS de servidor já aceita, com a identidade SPIFFE do cliente.
+pub type ServerStream = tokio_rustls::server::TlsStream<tokio::net::TcpStream>;
+
+/// Servidor TLS interno com mTLS obrigatório (configuração de [`server_config`]). Quem
+/// chama não vê o rustls (ADR 0044).
+#[derive(Clone)]
+pub struct Acceptor {
+    inner: tokio_rustls::TlsAcceptor,
+}
+
+impl Acceptor {
+    /// Servidor que só aceita clientes da CA com identidade SPIFFE em `allowed`.
+    ///
+    /// # Errors
+    ///
+    /// Os de [`server_config`].
+    pub fn new(
+        identity: Identity,
+        roots: Arc<RootCertStore>,
+        allowed: Vec<SpiffeId>,
+    ) -> Result<Self, TlsError> {
+        Ok(Self {
+            inner: tokio_rustls::TlsAcceptor::from(server_config(identity, roots, allowed)?),
+        })
+    }
+
+    /// Faz o *handshake* e devolve a conexão com a identidade SPIFFE do cliente.
+    ///
+    /// # Errors
+    ///
+    /// [`TlsError::Connect`] se o *handshake* falhar (sem certificado, identidade fora da
+    /// lista, sem o grupo híbrido); [`TlsError::Spiffe`] sem identidade legível.
+    pub async fn accept(
+        &self,
+        tcp: tokio::net::TcpStream,
+    ) -> Result<(ServerStream, SpiffeId), TlsError> {
+        let stream = self
+            .inner
+            .accept(tcp)
+            .await
+            .map_err(|e| TlsError::Connect(e.to_string()))?;
+        let id = peer_spiffe_id(stream.get_ref().1.peer_certificates())?;
+        Ok((stream, id))
+    }
+}
+
 /// Configuração de cliente: confere a cadeia e o nome DNS do servidor (webpki) e exige
 /// a identidade SPIFFE `expected_server`. Com `identity`, apresenta certificado (mTLS).
 ///
@@ -382,12 +428,8 @@ mod tests {
         for s in &p.cipher_suites {
             assert_eq!(s.version(), &rustls::version::TLS13, "{:?}", s.suite());
         }
-        let grupos: Vec<String> = p
-            .kx_groups
-            .iter()
-            .map(|g| format!("{:?}", g.name()))
-            .collect();
-        assert_eq!(grupos.len(), 1);
-        assert!(grupos[0].contains(KX_GROUP), "{grupos:?}");
+        let grupos: Vec<rustls::NamedGroup> = p.kx_groups.iter().map(|g| g.name()).collect();
+        assert_eq!(grupos, [rustls::NamedGroup::X25519MLKEM768]);
+        assert_eq!(format!("{:?}", grupos[0]), KX_GROUP);
     }
 }

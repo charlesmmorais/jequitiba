@@ -115,7 +115,7 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 
 | ID | Pergunta | Opção conservadora em uso | Estado | Prazo | Responsável |
 | --- | --- | --- | --- | --- | --- |
-| P-49 | Algoritmo de assinatura dos tokens do Keycloak na lista fechada do crate `crypto` (ADR 0044 não o nomeia) | Só **RS256** (padrão do Keycloak), com finalidade própria (`TokenSignature`, só verificação); qualquer outro `alg`, inclusive `none`, `HS256`, `PS256` e `ES256`, é recusado antes da verificação. Mudança para PS256 ou ES256 exige trocar a chave do realm e a lista | Aberta | Antes da F06b, parte 2 (borda) | Charles |
+| P-49 | Algoritmo de assinatura dos tokens do Keycloak na lista fechada do crate `crypto` (ADR 0044 não o nomeia) | Só **RS256** (padrão do Keycloak), com finalidade própria (`TokenSignature`, só verificação); qualquer outro `alg`, inclusive `none`, `HS256`, `PS256` e `ES256`, é recusado antes da verificação. Mudança para PS256 ou ES256 exige trocar a chave do realm e a lista | Respondida: ADR 0044, adendo 1 (21/12/2026) | Antes da F06b, parte 2 (borda) | Charles |
 
 ## Da F08 do M0 (21/12/2026)
 
@@ -123,6 +123,13 @@ Detalhe em `docs/revisoes/revisao-geral-2026-12.md`.
 | --- | --- | --- | --- | --- | --- |
 | P-50 | Quem cria o bucket com versionamento e Object Lock no `compose` e nas implantações | Provisionamento com credencial administrativa separada, fora da aplicação (`S3ObjectStore::create_bucket_with_object_lock`, chamado só pelo preparo do ambiente). A credencial da aplicação tem só as permissões de Object Lock e **não** tem `Admin` nem `BypassGovernanceRetention` (o teste prova que ela não cria bucket). No `compose`, o bucket entra quando o `core` subir no perfil (F09/F10) | Aberta | F10 | Charles |
 | P-51 | Modo *governance* do Object Lock na porta `ObjectStore` | A porta só oferece COMPLIANCE: o *governance* aceita *bypass* e não serve a documento arquivístico (ADR 0026, item 8). Se algum caso pedir *governance* (por exemplo, rascunho), entra por ADR | Aberta | M2 | Charles |
+
+## Da F06b do M0, parte 2 (21/12/2026)
+
+| # | Pergunta | Opção conservadora em vigor | Situação | Prazo | Quem responde |
+| --- | --- | --- | --- | --- | --- |
+| P-52 | Validade da resposta "sessão não revogada" no cache da denylist | 30 s (`NEGATIVE_TTL`). A revogação grava primeiro no PostgreSQL e depois `1` no Valkey; se o Valkey falhar nessa hora, a sessão já validada pode ser aceita por até 30 s. Sem cache ou com erro, a consulta vai ao banco; banco fora recusa com 503. A revogação pela aplicação só entra com o `AuditEvent` na mesma transação (F09) | Aberta | F09 | Charles |
+| P-53 | TLS do `core` para o PostgreSQL (`clientcert=verify-full`) | O `sqlx` só faz TLS com a própria configuração do rustls (`tls-rustls-aws-lc-rs`), fora do `crates/crypto` e com *fallback* clássico no cliente. Até decidir, a borda roda só nos testes (PostgreSQL local sem TLS). Opções para a parte 2b: (a) adendo ao ADR 0044 aceitando o `sqlx` com aws-lc-rs e conferindo o grupo negociado pelo `pg_stat_ssl`; (b) *sidecar* Envoy de saída no `core`, como no Keycloak (ADR 0045). Opção conservadora: (b) | Aberta | F06b, parte 2b | Charles |
 
 ## Suposições em vigor (M0)
 
