@@ -12,6 +12,7 @@ use jequitiba_crypto::Algorithm;
 use jequitiba_crypto::digest::sha256;
 use jequitiba_crypto::tls::Connector;
 
+#[cfg(feature = "contrato")]
 use super::contract::ContractProbe;
 use super::sigv4::{
     Credentials, ToSign, UNSIGNED_PAYLOAD, canonical_query, hex, scope, sha256_hex, sign,
@@ -69,6 +70,14 @@ impl HttpResponse {
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case(name))
             .map(|(_, v)| v.as_str())
+    }
+}
+
+struct AbortaAoSair<T>(tokio::task::JoinHandle<T>);
+
+impl<T> Drop for AbortaAoSair<T> {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }
 
@@ -158,12 +167,26 @@ impl S3ObjectStore {
         }
     }
 
-    /// Envia um pedido assinado. `query` sem codificar; `headers` em minúsculas.
+    /// Pedido assinado arbitrário, só para testes (feature `contrato`): com ele se manda
+    /// qualquer verbo com a credencial da aplicação, fora da autorização e da auditoria.
     ///
     /// # Errors
     ///
     /// [`ObjectStoreError::Transport`] para falha de rede, TLS ou tempo.
+    #[cfg(feature = "contrato")]
     pub async fn request(
+        &self,
+        method: &str,
+        key: Option<&ObjectKey>,
+        query: &[(String, String)],
+        extra_headers: &[(String, String)],
+        body: Vec<u8>,
+    ) -> Result<HttpResponse, ObjectStoreError> {
+        self.signed(method, key, query, extra_headers, body).await
+    }
+
+    /// Envia um pedido assinado. `query` sem codificar; `headers` em minúsculas.
+    async fn signed(
         &self,
         method: &str,
         key: Option<&ObjectKey>,
@@ -218,12 +241,8 @@ impl S3ObjectStore {
     }
 
     /// Lê uma URL (sem assinatura) no mesmo servidor: serve à URL pré-assinada.
-    ///
-    /// # Errors
-    ///
-    /// [`ObjectStoreError::InvalidArgument`] se a URL for de outro servidor;
-    /// [`ObjectStoreError::Transport`] para falha de rede.
-    pub async fn fetch_url(&self, url: &str) -> Result<HttpResponse, ObjectStoreError> {
+    #[cfg(feature = "contrato")]
+    async fn fetch_unsigned(&self, url: &str) -> Result<HttpResponse, ObjectStoreError> {
         let prefixo = format!("https://{}/", self.host_header());
         let caminho = url
             .strip_prefix(&prefixo)
@@ -251,7 +270,8 @@ impl S3ObjectStore {
             let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
                 .await
                 .map_err(|e| t(&e))?;
-            let conexao = tokio::spawn(conn);
+            // Aborta a tarefa da conexão em qualquer saída, inclusive no tempo esgotado.
+            let _conexao = AbortaAoSair(tokio::spawn(conn));
             let resp = sender.send_request(req).await.map_err(|e| t(&e))?;
             let status = resp.status().as_u16();
             let headers = resp
@@ -266,7 +286,6 @@ impl S3ObjectStore {
                 .to_bytes()
                 .to_vec();
             drop(sender);
-            conexao.abort();
             Ok(HttpResponse {
                 status,
                 headers,
@@ -300,11 +319,7 @@ impl S3ObjectStore {
 
     /// Grava a retenção COMPLIANCE da versão sem conferir a data atual (o armazenamento
     /// decide). Uso: [`ObjectStore::extend_retention`] e o teste de contrato (CT-05).
-    ///
-    /// # Errors
-    ///
-    /// Os da porta; [`ObjectStoreError::Denied`] se o armazenamento recusar.
-    pub async fn put_retention(
+    async fn put_retention(
         &self,
         key: &ObjectKey,
         version: &VersionId,
@@ -315,7 +330,7 @@ impl S3ObjectStore {
             until.to_rfc3339()
         ));
         let q = Self::version_query(version, Some("retention"));
-        exige_2xx(self.request("PUT", Some(key), &q, &h, b).await?).map(|_| ())
+        exige_2xx(self.signed("PUT", Some(key), &q, &h, b).await?).map(|_| ())
     }
 
     /// Cria o bucket com versionamento e Object Lock (provisionamento; exige credencial
@@ -329,7 +344,7 @@ impl S3ObjectStore {
             "x-amz-bucket-object-lock-enabled".to_owned(),
             "true".to_owned(),
         )];
-        exige_2xx(self.request("PUT", None, &[], &h, Vec::new()).await?).map(|_| ())
+        exige_2xx(self.signed("PUT", None, &[], &h, Vec::new()).await?).map(|_| ())
     }
 }
 
@@ -359,7 +374,7 @@ impl ObjectStore for S3ObjectStore {
             h.push(("x-amz-object-lock-retain-until-date".into(), t.to_rfc3339()));
         }
         let r = exige_2xx(
-            self.request("PUT", Some(key), &[], &h, bytes.to_vec())
+            self.signed("PUT", Some(key), &[], &h, bytes.to_vec())
                 .await?,
         )?;
         let v = r.header("x-amz-version-id").ok_or_else(|| {
@@ -377,7 +392,7 @@ impl ObjectStore for S3ObjectStore {
         version: &VersionId,
     ) -> Result<ObjectContent, ObjectStoreError> {
         let q = Self::version_query(version, None);
-        let r = exige_2xx(self.request("GET", Some(key), &q, &[], Vec::new()).await?)?;
+        let r = exige_2xx(self.signed("GET", Some(key), &q, &[], Vec::new()).await?)?;
         let alg = r
             .header(META_HASH_ALG)
             .ok_or_else(|| ObjectStoreError::Integrity("sem hash_alg nos metadados".into()))?;
@@ -416,7 +431,7 @@ impl ObjectStore for S3ObjectStore {
         version: &VersionId,
     ) -> Result<Option<Retention>, ObjectStoreError> {
         let q = Self::version_query(version, Some("retention"));
-        let r = self.request("GET", Some(key), &q, &[], Vec::new()).await?;
+        let r = self.signed("GET", Some(key), &q, &[], Vec::new()).await?;
         if r.status == 404 {
             // Sem configuração de retenção, o S3 responde 404 com código próprio.
             return match xml::first_text(&r.body, "Code").as_deref() {
@@ -467,7 +482,7 @@ impl ObjectStore for S3ObjectStore {
             if on { "ON" } else { "OFF" }
         ));
         let q = Self::version_query(version, Some("legal-hold"));
-        exige_2xx(self.request("PUT", Some(key), &q, &h, b).await?).map(|_| ())
+        exige_2xx(self.signed("PUT", Some(key), &q, &h, b).await?).map(|_| ())
     }
 
     fn presigned_get(
@@ -520,10 +535,11 @@ impl ObjectStore for S3ObjectStore {
     }
 }
 
+#[cfg(feature = "contrato")]
 impl ContractProbe for S3ObjectStore {
     async fn delete_current(&self, key: &ObjectKey) -> Result<Option<VersionId>, ObjectStoreError> {
         let r = exige_2xx(
-            self.request("DELETE", Some(key), &[], &[], Vec::new())
+            self.signed("DELETE", Some(key), &[], &[], Vec::new())
                 .await?,
         )?;
         r.header("x-amz-version-id").map(VersionId::new).transpose()
@@ -541,11 +557,7 @@ impl ContractProbe for S3ObjectStore {
             Vec::new()
         };
         let q = Self::version_query(version, None);
-        exige_2xx(
-            self.request("DELETE", Some(key), &q, &h, Vec::new())
-                .await?,
-        )
-        .map(|_| ())
+        exige_2xx(self.signed("DELETE", Some(key), &q, &h, Vec::new()).await?).map(|_| ())
     }
 
     async fn put_retention_raw(
@@ -565,7 +577,7 @@ impl ContractProbe for S3ObjectStore {
             ("versions".to_owned(), String::new()),
             ("prefix".to_owned(), key.as_str().to_owned()),
         ];
-        let r = exige_2xx(self.request("GET", None, &q, &[], Vec::new()).await?)?;
+        let r = exige_2xx(self.signed("GET", None, &q, &[], Vec::new()).await?)?;
         let s = std::str::from_utf8(&r.body)
             .map_err(|_| ObjectStoreError::Protocol("lista de versões fora de UTF-8".into()))?;
         let mut out = Vec::new();
@@ -585,7 +597,7 @@ impl ContractProbe for S3ObjectStore {
     }
 
     async fn fetch_url(&self, url: &str) -> Result<Vec<u8>, ObjectStoreError> {
-        exige_2xx(S3ObjectStore::fetch_url(self, url).await?).map(|r| r.body)
+        exige_2xx(self.fetch_unsigned(url).await?).map(|r| r.body)
     }
 }
 

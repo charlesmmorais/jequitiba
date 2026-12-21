@@ -18,6 +18,12 @@ sqlx.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+# Liga o teste de contrato da porta ObjectStore só nos testes (feature `contrato`).
+jequitiba-core = { path = ".", features = ["contrato"] }
+
+[features]
+# Operações de teste do contrato ObjectStore (seção 3.1 do M0); nunca no build normal.
+contrato = []
 
 [lints]
 workspace = true

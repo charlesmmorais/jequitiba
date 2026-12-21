@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use jequitiba_core::platform::port::contract::{self, ContractProbe};
+use jequitiba_core::platform::infra::object_store::contract::{self, ContractProbe};
 use jequitiba_core::platform::port::s3::{META_HASH, META_HASH_ALG, S3Config, S3ObjectStore};
 use jequitiba_core::platform::port::sigv4::Credentials;
-use jequitiba_core::platform::port::{ObjectKey, ObjectStore, ObjectStoreError};
+use jequitiba_core::platform::port::{ObjectKey, ObjectStore, ObjectStoreError, UtcTime};
 use jequitiba_crypto::spiffe::SpiffeId;
 use jequitiba_crypto::tls::{Connector, roots_from_pem_file};
 
@@ -19,12 +19,18 @@ const IMAGEM: &str = "chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513
 
 const APP: (&str, &str) = ("app-teste", "segredo-sintetico-app");
 const ADMIN: (&str, &str) = ("admin-teste", "segredo-sintetico-admin");
+/// Credencial **com** `BypassGovernanceRetention`: prova que a recusa do CT-04 vem do
+/// modo COMPLIANCE e não só da falta de permissão.
+const BYPASS: (&str, &str) = ("bypass-teste", "segredo-sintetico-bypass");
 
 /// Credencial da aplicação: Object Lock sem `BypassGovernanceRetention` e sem `Admin`.
 const S3_JSON: &str = r#"{"identities":[
  {"name":"app-teste","credentials":[{"accessKey":"app-teste","secretKey":"segredo-sintetico-app"}],
   "actions":["Read","Write","List","Tagging","GetObjectRetention","PutObjectRetention",
              "GetObjectLegalHold","PutObjectLegalHold","GetBucketObjectLockConfiguration"]},
+ {"name":"bypass-teste","credentials":[{"accessKey":"bypass-teste","secretKey":"segredo-sintetico-bypass"}],
+  "actions":["Read","Write","List","GetObjectRetention","PutObjectRetention","GetObjectLegalHold",
+             "PutObjectLegalHold","BypassGovernanceRetention"]},
  {"name":"admin-teste","credentials":[{"accessKey":"admin-teste","secretKey":"segredo-sintetico-admin"}],
   "actions":["Admin","Read","Write","List","Tagging"]}]}"#;
 
@@ -182,6 +188,16 @@ impl SeaweedDescartavel {
     }
 
     fn loja(&self, cred: (&str, &str), bucket: &str, spiffe: &str) -> S3ObjectStore {
+        self.loja_com_nome(cred, bucket, spiffe, "localhost")
+    }
+
+    fn loja_com_nome(
+        &self,
+        cred: (&str, &str),
+        bucket: &str,
+        spiffe: &str,
+        nome_dns: &str,
+    ) -> S3ObjectStore {
         let roots = roots_from_pem_file(&self.dir.join("ca.crt")).expect("CA");
         let id = SpiffeId::parse(spiffe).expect("SPIFFE");
         let tls = Connector::new(None, roots, id).expect("cliente TLS");
@@ -189,7 +205,7 @@ impl SeaweedDescartavel {
             S3Config {
                 host: "127.0.0.1".into(),
                 port: self.porta,
-                server_name: "localhost".into(),
+                server_name: nome_dns.into(),
                 region: "us-east-1".into(),
                 bucket: bucket.into(),
                 credentials: Credentials {
@@ -298,6 +314,25 @@ async fn adr_0024_integridade_identidade_e_permissoes() {
         outra.put(&k, b"y", None).await,
         Err(ObjectStoreError::Transport(_))
     ));
+
+    // Nome DNS diferente do certificado: o cliente recusa (webpki).
+    let outro_nome = sw.loja_com_nome(APP, "integridade", SPIFFE_S3, "outro.local");
+    assert!(matches!(
+        outro_nome.put(&k, b"y", None).await,
+        Err(ObjectStoreError::Transport(_))
+    ));
+
+    // CT-04 reforçado: mesmo com `BypassGovernanceRetention`, o COMPLIANCE recusa.
+    let travado = loja
+        .put(&k, b"travado", Some(UtcTime::now().plus_secs(86_400)))
+        .await
+        .unwrap();
+    let com_bypass = sw.loja(BYPASS, "integridade", SPIFFE_S3);
+    assert!(matches!(
+        com_bypass.delete_version(&k, &travado.version, true).await,
+        Err(ObjectStoreError::Denied(_))
+    ));
+    assert!(loja.get(&k, &travado.version).await.is_ok());
 
     // A credencial da aplicação não cria bucket nem usa bypass.
     let app_bucket = sw.loja(APP, "criado-pela-app", SPIFFE_S3);

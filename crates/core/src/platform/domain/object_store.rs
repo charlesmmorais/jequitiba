@@ -261,7 +261,10 @@ pub struct StoredObject {
     pub hash: ContentHash,
 }
 
-/// Conteúdo lido de uma versão, já conferido contra o hash gravado.
+/// Conteúdo lido de uma versão, já conferido contra o hash gravado **nos metadados do
+/// próprio armazenamento**. Isso detecta corrupção, não troca feita por quem controla o
+/// armazenamento: quem chama compara `hash` com o valor guardado no banco ou no
+/// `AuditEvent` (F09).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectContent {
     /// Bytes.

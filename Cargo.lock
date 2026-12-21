@@ -1036,6 +1036,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "jequitiba-core",
  "jequitiba-crypto",
  "serde_json",
  "sqlx",

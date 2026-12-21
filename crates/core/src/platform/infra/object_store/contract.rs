@@ -300,6 +300,11 @@ pub async fn ct07_retencao_legal<P: ContractProbe>(store: &P, prefixo: &str) -> 
 /// Descrição da divergência.
 pub async fn ct08_retencao_vencida<P: ContractProbe>(store: &P, prefixo: &str) -> CaseResult {
     let k = chave(prefixo, "ct08")?;
+    // Aquece o caminho de gravação (a primeira num bucket novo pode alocar volume).
+    store
+        .put(&chave(prefixo, "ct08-aquece")?, b"aquecimento", None)
+        .await
+        .map_err(|e| format!("put de aquecimento: {e}"))?;
     let ate = UtcTime::now().plus_secs(5);
     let v = store
         .put(&k, b"CT-08 conteudo sintetico", Some(ate))
@@ -318,6 +323,10 @@ pub async fn ct08_retencao_vencida<P: ContractProbe>(store: &P, prefixo: &str) -
             );
         }
         ja_apagada = antes.is_ok();
+    } else {
+        eprintln!(
+            "CT-08: recusa antes do vencimento não conferida (gravação lenta); o CT-03 a cobre"
+        );
     }
     let espera = ate.unix() + 2 - UtcTime::now().unix();
     if let Ok(espera) = u64::try_from(espera) {

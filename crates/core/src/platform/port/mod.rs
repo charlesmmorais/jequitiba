@@ -19,7 +19,7 @@ pub use crate::platform::domain::object_store::{
 pub use crate::platform::domain::request_context::{
     ActingVia, ContextError, Id128, PersonId, RequestContext, TenantId,
 };
-/// Adaptador S3 (`SeaweedFS` no `compose`) e teste de contrato da porta.
-pub use crate::platform::infra::object_store::{contract, s3, sigv4};
+/// Adaptador S3 (`SeaweedFS` no `compose`).
+pub use crate::platform::infra::object_store::{s3, sigv4};
 /// Transação com contexto de órgão (seção 11, item 3).
 pub use crate::platform::infra::tenancy::{TenancyError, TenantTx, begin, pool_options};
