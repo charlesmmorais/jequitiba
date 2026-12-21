@@ -10,6 +10,7 @@ rust-version = "1.100.1"
 publish = false
 
 [workspace.dependencies]
+jequitiba-crypto = { path = "crates/crypto" }
 thiserror = "=2.0.21"
 # F06a (V-76): TLS só pelo provedor aws-lc-rs (ADR 0044, V-36); nada de ring.
 rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
@@ -24,7 +25,13 @@ sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-toki
 cedar-policy = { version = "=4.16.0", default-features = false }
 # Testes das políticas (entidades em JSON do Cedar); já vem na árvore pelo cedar-policy.
 serde_json = "=1.0.157"
-tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread", "net", "time", "io-util"] }
+# F08 (V-77): TLS do cliente S3 pelo crates/crypto (o provedor vem da ClientConfig, sem
+# as features de provedor do tokio-rustls) e HTTP/1.1 pelo hyper, só cliente.
+tokio-rustls = { version = "=0.26.6", default-features = false }
+hyper = { version = "=1.13.1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "=0.1.22", default-features = false, features = ["tokio"] }
+http-body-util = { version = "=0.1.5", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -94,8 +94,8 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     # master, volume e filer só em 127.0.0.1: o filer não aplica Object Lock (D-2) e
-    # fica inalcançável pelos outros contêineres (CT-10).
-    command: ["server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=127.0.0.1", "-filer", "-filer.port=8888", "-master.port=9333", "-volume.port=8080"]
+    # fica inalcançável pelos outros contêineres (CT-10). Sem telemetria (V-77).
+    command: ["server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=127.0.0.1", "-filer", "-filer.port=8888", "-master.port=9333", "-volume.port=8080", "-master.telemetry=false"]
     volumes:
       - seaweedfs-dados:/data
     networks:
