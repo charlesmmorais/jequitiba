@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use jequitiba_crypto::jwt::{Jwks, JwtError, Validation, VerifiedClaims, verify};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, RwLock};
 
 /// Resultado de uma busca do JWKS: o JSON ou o motivo da falha.
 pub type FetchResult = Result<String, String>;
@@ -45,16 +45,15 @@ impl Default for JwksTiming {
     }
 }
 
-struct Estado {
-    jwks: Option<(Arc<Jwks>, Instant)>,
-    ultima_busca: Option<Instant>,
-}
-
-/// Cache do JWKS.
+/// Cache do JWKS. O conjunto atual fica num `RwLock` lido sem espera; a busca roda
+/// fora dele, uma por vez (`busca`), e as requisições com `kid` conhecido seguem com o
+/// conjunto atual enquanto ela acontece.
 pub struct JwksCache {
     source: Arc<dyn JwksSource>,
     timing: JwksTiming,
-    estado: Mutex<Estado>,
+    atual: RwLock<Option<(Arc<Jwks>, Instant)>>,
+    /// Instante da última busca; o lock garante uma busca por vez.
+    busca: Mutex<Option<Instant>>,
 }
 
 impl JwksCache {
@@ -64,46 +63,57 @@ impl JwksCache {
         Self {
             source,
             timing,
-            estado: Mutex::new(Estado {
-                jwks: None,
-                ultima_busca: None,
-            }),
+            atual: RwLock::new(None),
+            busca: Mutex::new(None),
         }
     }
 
-    async fn buscar(&self, est: &mut Estado) -> Result<(), JwtError> {
-        est.ultima_busca = Some(Instant::now());
+    async fn conjunto(&self) -> Option<(Arc<Jwks>, Instant)> {
+        self.atual.read().await.clone()
+    }
+
+    fn utilizavel(&self, c: Option<&(Arc<Jwks>, Instant)>) -> Option<Arc<Jwks>> {
+        c.filter(|(_, quando)| quando.elapsed() <= self.timing.max_stale)
+            .map(|(j, _)| j.clone())
+    }
+
+    /// Busca nova, se permitida por `min_refresh`. Sem esperar a busca de outra
+    /// requisição quando já há conjunto utilizável.
+    async fn renovar(&self) -> Result<(), JwtError> {
+        let tem_utilizavel = self.utilizavel(self.conjunto().await.as_ref()).is_some();
+        let mut ultima = if tem_utilizavel {
+            match self.busca.try_lock() {
+                Ok(g) => g,
+                // Outra requisição já está buscando: segue com o conjunto atual.
+                Err(_) => return Ok(()),
+            }
+        } else {
+            self.busca.lock().await
+        };
+        if ultima.is_some_and(|q| q.elapsed() < self.timing.min_refresh) {
+            return Ok(());
+        }
+        *ultima = Some(Instant::now());
         let json = self.source.fetch().await.map_err(JwtError::Jwks)?;
         let jwks = Jwks::from_json(&json)?;
-        est.jwks = Some((Arc::new(jwks), Instant::now()));
+        *self.atual.write().await = Some((Arc::new(jwks), Instant::now()));
         Ok(())
     }
 
     async fn atual(&self, forcar: bool) -> Result<Arc<Jwks>, JwtError> {
-        let mut est = self.estado.lock().await;
-        let vencido = est
-            .jwks
+        let c = self.conjunto().await;
+        let vencido = c
             .as_ref()
             .is_none_or(|(_, quando)| quando.elapsed() > self.timing.ttl);
-        let pode_forcar = est
-            .ultima_busca
-            .is_none_or(|q| q.elapsed() >= self.timing.min_refresh);
-        // Toda busca, vencida ou forçada, respeita `min_refresh`: com o Keycloak fora,
-        // as requisições não viram uma rajada de buscas.
-        if pode_forcar && (vencido || forcar) {
-            let resultado = self.buscar(&mut est).await;
-            if let Err(e) = resultado {
-                // Busca falhou: o conjunto anterior vale até `max_stale`.
-                return match &est.jwks {
-                    Some((j, quando)) if quando.elapsed() <= self.timing.max_stale => Ok(j.clone()),
-                    _ => Err(e),
-                };
+        if vencido || forcar {
+            let r = self.renovar().await;
+            // Busca falhou: o conjunto anterior vale até `max_stale`.
+            if let Err(e) = r {
+                return self.utilizavel(self.conjunto().await.as_ref()).ok_or(e);
             }
         }
-        match &est.jwks {
-            Some((j, quando)) if quando.elapsed() <= self.timing.max_stale => Ok(j.clone()),
-            _ => Err(JwtError::Jwks("sem JWKS válido".into())),
-        }
+        self.utilizavel(self.conjunto().await.as_ref())
+            .ok_or_else(|| JwtError::Jwks("sem JWKS válido".into()))
     }
 
     /// Valida o token pelo JWKS em cache.
@@ -125,5 +135,113 @@ impl JwksCache {
             }
             outro => outro,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use jequitiba_crypto::jwt::{JwtError, Validation};
+
+    use super::{FetchResult, JwksCache, JwksSource, JwksTiming};
+
+    /// Fonte que conta as buscas e falha depois da primeira, se pedido.
+    struct Contadora {
+        buscas: AtomicUsize,
+        falha_depois: bool,
+    }
+
+    const JWKS: &str = r#"{"keys":[{"kid":"k1","kty":"RSA","n":"AQAB","e":"AQAB"}]}"#;
+
+    impl JwksSource for Contadora {
+        fn fetch(
+            &self,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = FetchResult> + Send + '_>> {
+            let n = self.buscas.fetch_add(1, Ordering::SeqCst);
+            let falha = self.falha_depois && n > 0;
+            Box::pin(async move {
+                if falha {
+                    Err("keycloak fora".into())
+                } else {
+                    Ok(JWKS.to_owned())
+                }
+            })
+        }
+    }
+
+    fn val() -> Validation {
+        Validation {
+            issuer: "i".into(),
+            audience: "a".into(),
+            leeway_secs: 0,
+            token_type: "Bearer".into(),
+        }
+    }
+
+    /// Token com `kid` arbitrário (a assinatura não chega a ser conferida).
+    fn token(kid: &str) -> String {
+        fn b64(texto: &str) -> String {
+            const T: &[u8; 64] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+            let mut o = String::new();
+            for c in texto.as_bytes().chunks(3) {
+                let mut n = [0u8; 3];
+                n[..c.len()].copy_from_slice(c);
+                let v = (u32::from(n[0]) << 16) | (u32::from(n[1]) << 8) | u32::from(n[2]);
+                for i in 0..=c.len() {
+                    o.push(char::from(T[((v >> (18 - 6 * i)) & 63) as usize]));
+                }
+            }
+            o
+        }
+        format!(
+            "{}.{}.AAAA",
+            b64(&format!(r#"{{"alg":"RS256","kid":"{kid}"}}"#)),
+            b64("{}")
+        )
+    }
+
+    #[tokio::test]
+    async fn adr_0001_kid_inventado_nao_vira_rajada_de_buscas() {
+        let fonte = Arc::new(Contadora {
+            buscas: AtomicUsize::new(0),
+            falha_depois: false,
+        });
+        let cache = JwksCache::new(fonte.clone(), JwksTiming::default());
+        for i in 0..50 {
+            let r = cache
+                .verify(&token(&format!("inventado-{i}")), &val(), 0)
+                .await;
+            assert!(matches!(r, Err(JwtError::UnknownKey(_))), "{r:?}");
+        }
+        assert_eq!(fonte.buscas.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn adr_0001_keycloak_fora_usa_o_conjunto_anterior_ate_o_limite() {
+        let fonte = Arc::new(Contadora {
+            buscas: AtomicUsize::new(0),
+            falha_depois: true,
+        });
+        let timing = JwksTiming {
+            ttl: Duration::ZERO,
+            min_refresh: Duration::ZERO,
+            max_stale: Duration::from_millis(300),
+        };
+        let cache = JwksCache::new(fonte, timing);
+        // Primeira busca dá certo; as seguintes falham, mas o conjunto anterior vale.
+        let r = cache.verify(&token("k1"), &val(), 0).await;
+        assert!(!matches!(r, Err(JwtError::Jwks(_))), "{r:?}");
+        let r = cache.verify(&token("k1"), &val(), 0).await;
+        assert!(!matches!(r, Err(JwtError::Jwks(_))), "{r:?}");
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let r = cache.verify(&token("k1"), &val(), 0).await;
+        assert!(
+            matches!(r, Err(JwtError::Jwks(_))),
+            "falha fechada depois de max_stale: {r:?}"
+        );
     }
 }

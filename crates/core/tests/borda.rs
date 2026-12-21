@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use http_body_util::Full;
 use hyper::body::Bytes;
 use jequitiba_core::platform::api::edge::{
-    AccessDenial, AccessDenialSink, DenialReason, EdgeState, router, serve,
+    AccessDenial, AccessDenialSink, DenialReason, EdgeLimits, EdgeState, router, serve,
 };
 use jequitiba_core::platform::domain::request_context::ActingVia;
 use jequitiba_core::platform::infra::denylist::Denylist;
@@ -409,7 +409,11 @@ async fn borda(pki: &Pki, denylist: Denylist, sink: Arc<Registro>) -> u16 {
     .expect("acceptor");
     let l = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let porta = l.local_addr().expect("endereço").port();
-    tokio::spawn(serve(l, acceptor, router(estado), sink));
+    let limites = EdgeLimits {
+        handshake_timeout: Duration::from_secs(1),
+        ..EdgeLimits::default()
+    };
+    tokio::spawn(serve(l, acceptor, router(estado), sink, limites));
     porta
 }
 
@@ -660,4 +664,28 @@ async fn adr_0001_c2_borda_mtls_jwt_e_denylist() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert_eq!(sink.motivos(), [DenialReason::Mtls, DenialReason::Mtls]);
+
+    // Conexão TCP sem handshake (negação de serviço antes do mTLS): o servidor fecha no
+    // prazo e registra.
+    sink.limpar();
+    let mut sem_handshake = tokio::net::TcpStream::connect(("127.0.0.1", porta))
+        .await
+        .expect("tcp");
+    let mut buf = [0u8; 16];
+    let lido = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::io::AsyncReadExt::read(&mut sem_handshake, &mut buf),
+    )
+    .await
+    .expect("o servidor não fechou a conexão parada no prazo");
+    assert!(matches!(lido, Ok(0) | Err(_)), "{lido:?}");
+    assert_eq!(sink.motivos(), [DenialReason::Mtls]);
+    // A borda continua atendendo.
+    assert_eq!(
+        pedir(&envoy, porta, Some(&bom), &[])
+            .await
+            .expect("p")
+            .status,
+        200
+    );
 }

@@ -89,6 +89,23 @@ impl ValkeyClient {
         }
     }
 
+    /// `SET key value NX EX secs`: só grava se a chave não existir. Devolve se gravou.
+    ///
+    /// # Errors
+    ///
+    /// [`CacheError`] se o Valkey não responder ou recusar.
+    pub async fn set_nx_ex(&self, key: &str, value: &[u8], secs: u64) -> Result<bool, CacheError> {
+        let s = secs.max(1).to_string();
+        match self
+            .command(&[b"SET", key.as_bytes(), value, b"NX", b"EX", s.as_bytes()])
+            .await?
+        {
+            Reply::Simple(ok) if ok == "OK" => Ok(true),
+            Reply::Bulk(None) => Ok(false),
+            outra => Err(CacheError::Protocol(format!("SET NX: {outra:?}"))),
+        }
+    }
+
     async fn command(&self, args: &[&[u8]]) -> Result<Reply, CacheError> {
         let fut = async {
             let stream = self

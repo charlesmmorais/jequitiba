@@ -159,3 +159,44 @@ fn adr_0044_primitivas_criptograficas_so_em_crates_crypto() {
     }
     assert_clean(&errors);
 }
+
+/// Features só de teste (`jequitiba-crypto/teste`, `jequitiba-core/contrato`) nunca no
+/// build normal: expõem construtor de `VerifiedClaims` sem verificação e operações
+/// destrutivas do contrato `ObjectStore`.
+#[test]
+fn adr_0044_features_de_teste_fora_do_build_normal() {
+    let saida = std::process::Command::new(env!("CARGO"))
+        .args([
+            "tree",
+            "--offline",
+            "--locked",
+            "--workspace",
+            "-e",
+            "normal,features",
+            "--prefix",
+            "none",
+        ])
+        .current_dir(repo_root())
+        .output()
+        .expect("cargo tree");
+    assert!(
+        saida.status.success(),
+        "cargo tree: {}",
+        String::from_utf8_lossy(&saida.stderr)
+    );
+    let arvore = String::from_utf8_lossy(&saida.stdout);
+    let proibidas: Vec<&str> = arvore
+        .lines()
+        .filter(|l| {
+            l.contains("jequitiba-crypto feature \"teste\"")
+                || l.contains("jequitiba-core feature \"contrato\"")
+        })
+        .collect();
+    assert_eq!(
+        proibidas,
+        Vec::<&str>::new(),
+        "feature de teste no build normal"
+    );
+    // Prova de que o filtro funciona: a árvore mostra features dos nossos crates.
+    assert!(arvore.contains("jequitiba-crypto"), "{arvore}");
+}

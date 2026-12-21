@@ -107,8 +107,13 @@ impl Denylist {
             } else {
                 (b"0", NEGATIVE_TTL.as_secs())
             };
-            // Falha ao regravar o cache não muda a resposta.
-            let _ = cache.set_ex(&chave(ctx), valor, ttl).await;
+            // Falha ao regravar o cache não muda a resposta. O `0` só entra com `NX`:
+            // uma revogação gravada no meio desta consulta (`1`) não é sobrescrita.
+            let _ = if revogada {
+                cache.set_ex(&chave(ctx), valor, ttl).await
+            } else {
+                cache.set_nx_ex(&chave(ctx), valor, ttl).await.map(|_| ())
+            };
         }
         Ok((status, Source::Database))
     }

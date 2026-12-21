@@ -10,7 +10,7 @@
 //!   e a resposta ao cliente é só `401` (ou `503`), sem o motivo.
 
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use axum::body::Body;
@@ -19,12 +19,13 @@ use axum::http::{StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
 use jequitiba_crypto::jwt::Validation;
 use jequitiba_crypto::spiffe::SpiffeId;
 use jequitiba_crypto::tls::Acceptor;
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 
 use crate::platform::app::identity::context_from_claims;
 use crate::platform::domain::request_context::{ActingVia, RequestContext};
@@ -185,40 +186,75 @@ pub fn router(state: Arc<EdgeState>) -> Router {
         .with_state(state)
 }
 
-/// Serve `app` em `listener` com mTLS. Cada conexão roda numa tarefa; *handshake*
-/// recusado vira negativa `Mtls` no `sink`. Só retorna se o `accept` do TCP falhar.
-///
-/// # Errors
-///
-/// Erro de E/S do `accept`.
+/// Limites de conexão da borda (negação de serviço antes e depois do mTLS).
+#[derive(Debug, Clone, Copy)]
+pub struct EdgeLimits {
+    /// Tempo máximo do *handshake* TLS (antes de qualquer certificado ser conferido).
+    pub handshake_timeout: Duration,
+    /// Tempo máximo para chegarem os cabeçalhos de cada requisição, inclusive a espera
+    /// entre requisições na mesma conexão.
+    pub header_timeout: Duration,
+    /// Conexões simultâneas; além disso, a conexão nova espera.
+    pub max_connections: usize,
+}
+
+impl Default for EdgeLimits {
+    fn default() -> Self {
+        Self {
+            handshake_timeout: Duration::from_secs(10),
+            header_timeout: Duration::from_secs(10),
+            max_connections: 1024,
+        }
+    }
+}
+
+fn negativa_mtls(sink: &Arc<dyn AccessDenialSink>, detalhe: &str) {
+    sink.record(AccessDenial {
+        reason: DenialReason::Mtls,
+        detail: texto_curto(detalhe),
+        peer: None,
+        path: None,
+        tenant: None,
+    });
+}
+
+/// Serve `app` em `listener` com mTLS. Cada conexão roda numa tarefa, com *handshake*
+/// limitado no tempo e número de conexões limitado; *handshake* recusado ou lento vira
+/// negativa `Mtls` no `sink`. Erros do `accept` (por exemplo, falta de descritores) não
+/// derrubam a borda: espera um pouco e continua.
 pub async fn serve(
     listener: TcpListener,
     acceptor: Acceptor,
     app: Router,
     sink: Arc<dyn AccessDenialSink>,
-) -> std::io::Result<()> {
+    limits: EdgeLimits,
+) {
+    let vagas = Arc::new(Semaphore::new(limits.max_connections));
     loop {
-        let (tcp, _) = listener.accept().await?;
+        let Ok(vaga) = vagas.clone().acquire_owned().await else {
+            return;
+        };
+        let Ok((tcp, _)) = listener.accept().await else {
+            drop(vaga);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            continue;
+        };
         let acceptor = acceptor.clone();
         let app = app.clone();
         let sink = sink.clone();
         tokio::spawn(async move {
-            let (stream, peer) = match acceptor.accept(tcp).await {
-                Ok(x) => x,
-                Err(e) => {
-                    sink.record(AccessDenial {
-                        reason: DenialReason::Mtls,
-                        detail: texto_curto(&e.to_string()),
-                        peer: None,
-                        path: None,
-                        tenant: None,
-                    });
-                    return;
-                }
-            };
+            let _vaga = vaga;
+            let (stream, peer) =
+                match tokio::time::timeout(limits.handshake_timeout, acceptor.accept(tcp)).await {
+                    Ok(Ok(x)) => x,
+                    Ok(Err(e)) => return negativa_mtls(&sink, &e.to_string()),
+                    Err(_) => return negativa_mtls(&sink, "handshake: tempo esgotado"),
+                };
             let app = app.layer(axum::Extension(Peer(peer)));
             let svc = TowerToHyperService::new(app);
             let _ = hyper::server::conn::http1::Builder::new()
+                .timer(TokioTimer::new())
+                .header_read_timeout(limits.header_timeout)
                 .serve_connection(TokioIo::new(stream), svc)
                 .await;
         });
