@@ -35,7 +35,7 @@ pub enum Purpose {
     /// Assinatura própria da plataforma (ADR 0044, decisão 3).
     Signature,
     /// Verificação de assinatura de token de identidade emitido pelo Keycloak (ADR 0001;
-    /// P-49). Só verificação: a plataforma não assina tokens.
+    /// ADR 0044, adendo 1). Só verificação: a plataforma não assina tokens.
     TokenSignature,
 }
 
@@ -55,7 +55,7 @@ pub enum Algorithm {
     X25519MlKem768,
     /// ML-DSA-65 (FIPS 204), parte pós-quântica da assinatura híbrida (ADR 0044, decisão 3).
     MlDsa65,
-    /// RS256 (RSASSA-PKCS1-v1_5 com SHA-256), só para verificar JWT do Keycloak (P-49).
+    /// RS256 (RSASSA-PKCS1-v1_5 com SHA-256), só para verificar JWT do Keycloak (ADR 0044, adendo 1).
     Rs256,
 }
 

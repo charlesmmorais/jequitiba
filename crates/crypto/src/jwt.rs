@@ -2,7 +2,7 @@
 //!
 //! O `core` sempre valida o token diretamente pelas chaves públicas (JWKS) do emissor;
 //! cabeçalhos do Envoy nunca são fonte de identidade. Só **RS256** é aceito (padrão do
-//! Keycloak; P-49): `alg` diferente, inclusive `none` ou `HS256`, é recusado antes de
+//! Keycloak; ADR 0044, adendo 1): `alg` diferente, inclusive `none` ou `HS256`, é recusado antes de
 //! qualquer verificação. Depois da assinatura, valem `exp` (obrigatório), `nbf` e `iat`
 //! (com tolerância), `iss` exato e `aud` contendo a audiência esperada.
 
@@ -53,12 +53,15 @@ impl Jwks {
             let (Some(kid), Some(n), Some(e)) = (texto("kid"), texto("n"), texto("e")) else {
                 continue;
             };
+            // Chave com `n` ou `e` inválido é ignorada, não derruba o conjunto: numa
+            // rotação, uma chave ruim não pode tirar a autenticação do ar.
+            let (Some(n), Some(e)) = (base64url(n), base64url(e)) else {
+                continue;
+            };
             keys.push(RsaKey {
                 kid: kid.to_owned(),
-                n: base64url(n)
-                    .ok_or_else(|| JwtError::Jwks(format!("chave {kid}: n inválido")))?,
-                e: base64url(e)
-                    .ok_or_else(|| JwtError::Jwks(format!("chave {kid}: e inválido")))?,
+                n,
+                e,
             });
         }
         if keys.is_empty() {
@@ -77,6 +80,43 @@ pub struct Validation {
     pub audience: String,
     /// Tolerância de relógio, em segundos.
     pub leeway_secs: u64,
+    /// Valor exigido na *claim* `typ` (no Keycloak, `Bearer` para token de acesso;
+    /// recusa ID token e *refresh token* com a mesma audiência).
+    pub token_type: String,
+}
+
+/// *Claims* de um token que passou por [`verify`]. Só [`verify`] constrói este tipo
+/// (fora dos testes): quem recebe `VerifiedClaims` sabe que a assinatura e as datas
+/// foram conferidas.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VerifiedClaims(Map<String, Value>);
+
+impl VerifiedClaims {
+    /// Valor de uma *claim*.
+    #[must_use]
+    pub fn get(&self, claim: &str) -> Option<&Value> {
+        self.0.get(claim)
+    }
+
+    /// Texto de uma *claim*, se for texto.
+    #[must_use]
+    pub fn str(&self, claim: &str) -> Option<&str> {
+        self.0.get(claim).and_then(Value::as_str)
+    }
+
+    /// Só para testes de quem consome as *claims* (feature `teste`; nunca em produção:
+    /// o build normal não liga a feature).
+    #[cfg(feature = "teste")]
+    #[must_use]
+    pub fn for_tests(claims: Map<String, Value>) -> Self {
+        Self(claims)
+    }
+}
+
+/// Texto vindo do cliente, curto e escapado, para mensagem de erro e `access_log`.
+fn saneia(s: &str) -> String {
+    let curto: String = s.chars().take(64).collect();
+    format!("{curto:?}")
 }
 
 /// Valida o token e devolve as *claims*. `now` é o instante atual em segundos Unix.
@@ -89,7 +129,7 @@ pub fn verify(
     jwks: &Jwks,
     val: &Validation,
     now: u64,
-) -> Result<Map<String, Value>, JwtError> {
+) -> Result<VerifiedClaims, JwtError> {
     if token.len() > MAX_TOKEN_BYTES {
         return Err(JwtError::Malformed("token grande demais".into()));
     }
@@ -102,7 +142,8 @@ pub fn verify(
     let header = json_objeto(cab, "cabeçalho")?;
     match header.get("alg").and_then(Value::as_str) {
         Some("RS256") => {}
-        outro => return Err(JwtError::Algorithm(format!("{outro:?}"))),
+        Some(outro) => return Err(JwtError::Algorithm(saneia(outro))),
+        None => return Err(JwtError::Algorithm("ausente".into())),
     }
     if header.contains_key("crit") {
         return Err(JwtError::Malformed(
@@ -117,7 +158,7 @@ pub fn verify(
         .keys
         .iter()
         .find(|k| k.kid == kid)
-        .ok_or_else(|| JwtError::UnknownKey(kid.to_owned()))?;
+        .ok_or_else(|| JwtError::UnknownKey(saneia(kid)))?;
     let assinatura =
         base64url(sig).ok_or_else(|| JwtError::Malformed("assinatura não é base64url".into()))?;
     let componentes = RsaPublicKeyComponents {
@@ -130,15 +171,24 @@ pub fn verify(
         .map_err(|_| JwtError::Signature)?;
 
     let claims = json_objeto(carga, "carga")?;
-    let numero = |c: &str| claims.get(c).and_then(Value::as_u64);
-    let exp = numero("exp").ok_or_else(|| JwtError::Claims("sem exp".into()))?;
+    // Data presente com tipo errado (fração, negativo, texto) é recusada, não ignorada.
+    let numero = |c: &'static str| -> Result<Option<u64>, JwtError> {
+        match claims.get(c) {
+            None => Ok(None),
+            Some(v) => v
+                .as_u64()
+                .map(Some)
+                .ok_or_else(|| JwtError::Claims(format!("{c} não é inteiro sem sinal"))),
+        }
+    };
+    let exp = numero("exp")?.ok_or_else(|| JwtError::Claims("sem exp".into()))?;
     if now > exp.saturating_add(val.leeway_secs) {
         return Err(JwtError::Expired);
     }
-    if numero("nbf").is_some_and(|nbf| nbf > now.saturating_add(val.leeway_secs)) {
+    if numero("nbf")?.is_some_and(|nbf| nbf > now.saturating_add(val.leeway_secs)) {
         return Err(JwtError::NotYetValid);
     }
-    if numero("iat").is_some_and(|iat| iat > now.saturating_add(val.leeway_secs)) {
+    if numero("iat")?.is_some_and(|iat| iat > now.saturating_add(val.leeway_secs)) {
         return Err(JwtError::NotYetValid);
     }
     if claims.get("iss").and_then(Value::as_str) != Some(val.issuer.as_str()) {
@@ -154,7 +204,10 @@ pub fn verify(
     if !aud_ok {
         return Err(JwtError::Audience);
     }
-    Ok(claims)
+    if claims.get("typ").and_then(Value::as_str) != Some(val.token_type.as_str()) {
+        return Err(JwtError::TokenType);
+    }
+    Ok(VerifiedClaims(claims))
 }
 
 /// Algoritmo de assinatura de token aceito (para registro junto da decisão).
@@ -245,7 +298,10 @@ pub enum JwtError {
     /// Audiência esperada ausente.
     #[error("audiência não aceita")]
     Audience,
-    /// *Claim* obrigatória ausente.
+    /// Tipo de token (`typ`) diferente do exigido.
+    #[error("tipo de token não aceito")]
+    TokenType,
+    /// *Claim* obrigatória ausente ou com tipo errado.
     #[error("claims: {0}")]
     Claims(String),
 }
@@ -346,6 +402,7 @@ mod tests {
             issuer: "https://localhost:8443/realms/jequitiba".into(),
             audience: "jequitiba-core".into(),
             leeway_secs: 30,
+            token_type: "Bearer".into(),
         }
     }
 
@@ -356,7 +413,8 @@ mod tests {
             "exp": AGORA + 300, "iat": AGORA - 10, "nbf": AGORA - 10,
             "sub": "01940000-0000-7000-8000-0000000000a1",
             "tenant_id": "01940000-0000-7000-8000-00000000000a",
-            "sid": "sessao-1"
+            "sid": "sessao-1",
+            "typ": "Bearer"
         })
     }
 
@@ -374,7 +432,10 @@ mod tests {
             AGORA,
         )
         .expect("válido");
-        assert_eq!(c["tenant_id"], "01940000-0000-7000-8000-00000000000a");
+        assert_eq!(
+            c.str("tenant_id"),
+            Some("01940000-0000-7000-8000-00000000000a")
+        );
     }
 
     #[test]
@@ -435,7 +496,7 @@ mod tests {
             let t = token(&em, &json!({"alg": "RS256", "kid": kid}), &claims());
             assert_eq!(
                 verify(&t, &em.jwks, &validacao(), AGORA),
-                Err(JwtError::UnknownKey(kid.into()))
+                Err(JwtError::UnknownKey(format!("{kid:?}")))
             );
         }
     }
@@ -525,5 +586,88 @@ mod tests {
         assert!(Jwks::from_json("{}").is_err());
         assert!(Jwks::from_json(r#"{"keys": [{"kid":"x","kty":"EC","x":"a","y":"b"}]}"#).is_err());
         assert!(Jwks::from_json("não é json").is_err());
+    }
+
+    #[test]
+    fn adr_0001_data_com_tipo_errado_e_recusada() {
+        let em = emissor();
+        for (campo, valor) in [
+            ("nbf", json!(1.5)),
+            ("nbf", json!(-1)),
+            ("iat", json!("ontem")),
+            ("exp", json!(1_800_000_300.5)),
+        ] {
+            let mut c = claims();
+            c[campo] = valor;
+            let t = token(&em, &header(), &c);
+            assert!(
+                matches!(
+                    verify(&t, &em.jwks, &validacao(), AGORA),
+                    Err(JwtError::Claims(_))
+                ),
+                "{campo}"
+            );
+        }
+    }
+
+    #[test]
+    fn adr_0001_id_token_e_refresh_token_sao_recusados() {
+        let em = emissor();
+        for typ in [Some("ID"), Some("Refresh"), None] {
+            let mut c = claims();
+            match typ {
+                Some(t) => c["typ"] = json!(t),
+                None => {
+                    c.as_object_mut().expect("obj").remove("typ");
+                }
+            }
+            let t = token(&em, &header(), &c);
+            assert_eq!(
+                verify(&t, &em.jwks, &validacao(), AGORA),
+                Err(JwtError::TokenType),
+                "{typ:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn adr_0001_chave_invalida_no_jwks_e_ignorada_sem_derrubar_as_outras() {
+        let em = emissor();
+        let par = &em.par;
+        let (n, e) = n_e(par.public_key().as_ref());
+        let jwks = Jwks::from_json(
+            &json!({"keys": [
+                {"kid": "ruim", "kty": "RSA", "n": "+++", "e": "AQAB"},
+                {"kid": "k1", "kty": "RSA", "alg": "RS256", "n": b64(&n), "e": b64(&e)}
+            ]})
+            .to_string(),
+        )
+        .expect("jwks com uma chave boa");
+        assert!(
+            verify(
+                &token(&em, &header(), &claims()),
+                &jwks,
+                &validacao(),
+                AGORA
+            )
+            .is_ok()
+        );
+        assert!(
+            Jwks::from_json(r#"{"keys":[{"kid":"ruim","kty":"RSA","n":"+","e":"AQAB"}]}"#).is_err()
+        );
+    }
+
+    #[test]
+    fn adr_0043_kid_e_alg_do_cliente_saem_curtos_e_escapados() {
+        let em = emissor();
+        let kid = format!("a\nb\u{1b}[31m{}", "x".repeat(500));
+        let t = token(&em, &json!({"alg": "RS256", "kid": kid}), &claims());
+        let Err(JwtError::UnknownKey(m)) = verify(&t, &em.jwks, &validacao(), AGORA) else {
+            panic!("esperava UnknownKey");
+        };
+        assert!(
+            m.len() < 100 && !m.contains('\n') && !m.contains('\u{1b}'),
+            "{m}"
+        );
     }
 }

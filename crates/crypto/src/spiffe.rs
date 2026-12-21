@@ -169,4 +169,16 @@ mod tests {
         };
         assert!(texto.len() <= 256 + '…'.len_utf8(), "{}", texto.len());
     }
+
+    #[test]
+    fn adr_0040_truncamento_nao_corta_caractere_multibyte() {
+        // "€" ocupa 3 bytes e cruza o byte 256: o corte recua para a fronteira.
+        let longo = format!("spiffe://td/{}{}", "a".repeat(243), "€".repeat(1000));
+        let Err(SpiffeError::Invalid(texto)) = SpiffeId::parse(&longo) else {
+            panic!("deveria recusar URI acima de 2048 bytes");
+        };
+        assert!(texto.ends_with('…'), "{texto}");
+        assert!(texto.len() <= 256 + '…'.len_utf8(), "{}", texto.len());
+        assert!(!texto.contains('€'), "o € parcial não entra: {texto}");
+    }
 }

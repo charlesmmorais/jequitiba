@@ -38,3 +38,23 @@
 - Esperar norma com prazo do governo: o tráfego gravado hoje fica exposto, e a troca posterior exigiria migrar dados.
 - Adotar só ML-KEM puro agora: implementações ainda novas; o híbrido protege se um dos dois falhar.
 - Campo único `sig_alg` nas raízes: não comporta a assinatura híbrida.
+
+## Adendo 1 de 21/12/2026 · Verificação dos tokens do Keycloak (RS256)
+
+- **Status:** em vigor desde o merge do pull request da F06b, parte 2. Fecha a P-49.
+
+### Contexto
+
+O `core` valida os JWT do Keycloak diretamente pelo JWKS (ADR 0001; F06b). A lista fechada do crate `crypto` não tinha algoritmo de assinatura de token. O Keycloak assina com RS256 por padrão. Não há JWS pós-quântico padronizado que o Keycloak emita.
+
+### Decisão
+
+1. **RS256** (RSASSA-PKCS1-v1_5 com SHA-256, módulo de 2048 a 8192 bits) entra na lista fechada com finalidade própria, `TokenSignature`, **só para verificação**. A plataforma não assina tokens.
+2. Qualquer outro `alg`, inclusive `none`, `HS256`, `PS256` e `ES256`, é recusado antes da verificação. Cabeçalho com `crit` também é recusado.
+3. RS256 entra em `security/crypto-allowlist.yaml` quando o CBOM chegar (F11).
+4. **Revisão:** trocar para PS256 ou ES256, ou para um JWS pós-quântico quando o Keycloak oferecer, exige trocar a chave do realm e a lista, por novo adendo.
+
+### Consequências
+
+- O token não é dado guardado: a recusa grava só o motivo no `access_log` (ADR 0043), sem o token.
+- O risco quântico de RS256 afeta só a autenticação no momento do uso (o token vence em minutos), não a confidencialidade de dados guardados, que o item 2 protege com o TLS híbrido.
